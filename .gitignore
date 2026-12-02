@@ -1,0 +1,76 @@
+# ── 流程 版本控制忽略规则───────────────────
+#
+# [STOP] 本文件**后写的规则优先**（last match wins），且
+#   **被忽略目录里的文件无法用 `!` 单独救回来** —— 想放行某类文件时，
+#   必须同时 negate 它的每一级父目录，并且把 negate 放在忽略规则**之后**。
+#   实测（2026-10-16）：把「放行 adapter 权重」的 negate 写在文件开头时，
+#   两个 adapter_model.safetensors 仍被下面的 `outputs/` 命中、无法 git add；
+#   用 `git check-ignore -v <路径>` 可复现。
+
+# ── 运行副产物（流程跑起来才会生成，不应入库）─────────────────
+# [STOP] 注释必须**独占一行**。git 只在行首认 `#`；写成
+#   `.work_cdp/   # 中间数据`
+# 会把整行（含空白与 `#` 之后的文字）当成 pattern，**规则静默失效** ——
+#   实测后果：`git add <作者>/` 会真的把 CDP profile、PDF 与 .work_cdp 加进来
+#   （首批 dry-run 就列出 .edge-cdp-p9223/Default/… 数百个文件）。
+.work_cdp/
+*_paper_Exports/
+*_Exports/
+.edge-cdp-*/
+browser_profiles/
+*.log
+# 会话/探针临时目录（里面的 *.log 已在上面忽略；这里补目录规则，
+#   避免临时脚本（如 .tmp/probe_*.py）让 `git status` 冒出 `?? .tmp/`）
+.tmp/
+
+# ── nature_bridge 临时目录（防线③：万一本脚本的回收逻辑被改坏）──────
+# 背景：nature_bridge.py 的 scratch_dir() 用 mkdir() 而非 mkdtemp()（沙箱下
+#   0700 目录写不进去），代价是**不会自动删除**。早期版本只 unlink 临时文件、
+#   不删目录，且当 gettempdir() 被沙箱解析到工作区内时，就每跑一次 check
+#   在 流程1/ 留下 2–3 个空文件夹（实测积了 14 个，跨 4 个 PID）。
+#   脚本现已用「调用点 finally: _reclaim()」+「atexit 兜底」两道防线回收；
+#   这条 ignore 是第三道，只防回归，不代表可以容忍泄漏。
+nature_bridge_*/
+
+# ── 运行产物（按日输出根）───────────────────────────────────
+# 单次运行的 raw HTML 存档、PDF、全文 txt 可达 GB 级，
+# 且里面是抓取现场，不是本仓库要长期携带的内容 —— 一律不入库。
+20*/
+outputs/
+projects/
+
+# ── 例外：随包只放行「训练后的 adapter 权重」（必须写在 outputs/ 之后）──
+# 背景：流程1 的 vendor/small-model-assets/outputs/ 是**发行资产**（不是运行产物），
+#   但上面的 `outputs/` 会连带忽略它。这里逐级放行目录，再只放行
+#   adapter_model.safetensors；基座/tokenizer/运行环境一律不入库
+#   （改由 small_model.py 首次启动下载到 .model-cache/）。
+!vendor/small-model-assets/outputs/
+!vendor/small-model-assets/outputs/*/
+vendor/small-model-assets/outputs/*/*
+!vendor/small-model-assets/outputs/*/adapter_model.safetensors
+
+# 首次启动的模型缓存（Qwen 基座 ~1.5 GB + 运行时生成的 PEFT 配置）：只在本机存在
+.model-cache/
+
+# ── 环境目录（uv 建的 venv / uv 缓存**自带** `.gitignore: *`，这里显式兜底）──
+# 为什么还要写：那是**生成物自己的**规则，换机器用 `python -m venv` 或清空重建后
+#   就没有了 —— 显式规则不依赖对方是否带 .gitignore。
+.venv/
+.uv-cache/
+
+# ── Python ────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# ── 编辑器 / 系统 ─────────────────────────────────────────
+.DS_Store
+Thumbs.db
+
+# ── 本地工作记录/冷证据：不入库（含真实运行数据/作者信息，仅本地保留）──
+版本变动.md
+实测结果汇总.md
+修改提案_实测指令化.md
+修改进度_实测指令化.md
+# ── 一次性验证/备份 scratch（旧脚本备份+补丁脚本，无生产引用）：不入库 ──
+target*/
