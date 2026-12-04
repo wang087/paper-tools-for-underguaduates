@@ -20,7 +20,7 @@
 #   # ② 从答案文件读
 #   uv run python scripts/prepare_stage.py --answers=answer.json
 #
-#   # ③ 全默认（保守：只出 Markdown 列表 + 解读，不翻译、不做 PPT）
+#   # ③ 全默认（仅供自动化自检；实际运行必须先逐项确认，不得用它代替确认）
 #   uv run python scripts/prepare_stage.py --defaults
 #
 #   # ④ 查看当前计划
@@ -331,16 +331,6 @@ OPTIONS = [
                  "需要用户自己配好凭据，且 LIT_FLOW1_ALLOW_PUBLISHER_API 闸门打开；"
                  "本流程不代填、不代登录、不代持凭据）。"
                  "取不到时**如实报告**，不伪装成已获取。"),
-    },
-    {
-        "key": "ppt_pages",
-        "question": "PPT 目标页数（简化 Strategist 用，无需交互确认）？",
-        "kind": "enum",
-        "values": ["short", "standard", "long"],
-        "default": "standard",
-        "gates": [],
-        "gate_rule": {},
-        "note": "short ≈ 10–14 页（组会/快报）；standard ≈ 16–22 页（常规汇报）；long ≈ 24–32 页（答辩/大综述）。",
     },
 ]
 
@@ -756,7 +746,7 @@ def main() -> int:
     if _arg("show"):
         plan = load()
         if not plan:
-            print("[X] 尚未生成 prepare_plan.json；先跑 --defaults 或 --set …")
+            print("[X] 尚未生成 prepare_plan.json；先跑阶段 0（--set … 或 --answers …）写计划")
             return 2
         print(render(plan))
         return 0

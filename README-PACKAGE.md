@@ -25,10 +25,11 @@ uv run python scripts/selftest_pipeline.py --offline
 #    联网全量（38 项）
 uv run python scripts/selftest_pipeline.py
 
-# ② 阶段 0：准备阶段（在对话里收齐选择后落盘）
+# ② 阶段 0：准备阶段（在对话里收齐选择后落盘；PPT仅确认是否制作）
 uv run python scripts/prepare_stage.py \
     --set output_format=markdown --set translate=no \
     --set reverse_refs=yes --set make_ppt=no
+#    make_ppt=yes 时，页数/画布/风格留到阶段 P 的 Stage 1 / Stage 2 确认
 uv run python scripts/prepare_stage.py --check-all
 ```
 

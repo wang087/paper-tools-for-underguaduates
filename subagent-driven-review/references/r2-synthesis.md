@@ -14,7 +14,7 @@
 
 ## 输出
 
-覆盖写 `领域概貌.md`（路径见 `synthesis_task.json.output`）。面向**本科生**，中文。
+覆盖写 `synthesis_task.json.output` 指向的终稿；标准交付路径固定为 `<WORKDIR>/outputs/03_领域概貌/领域概貌.md`。`.work_cdp/reviews/` 仅存任务卡、解读卡与综合底稿。面向**本科生**，中文。
 
 ## 写法（强制）
 

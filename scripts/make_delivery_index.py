@@ -11,9 +11,9 @@
 # 索引落 `<日期根>/交付物索引.md`；只跑了一条链路时，就只出那一条的索引
 # （**不会**再拿另一条链路的布局去探测，从而写出一屏「未产出」）。
 #
-# 产物位置按**候选路径逐个探测**，入门链路三种历史布局都认：
+# 产物位置按**候选路径逐个探测**，入门链路兼容当前布局与历史布局：
 #   ① 当前布局：`outputs/01_导师名单/faculty_*.json` +
-#      `outputs/04_领域概貌/` + `.work_cdp/{topic_plan,reviews/}`
+#      `outputs/03_领域概貌/` + `.work_cdp/{topic_plan,reviews/}`
 #   ② 早期 v11：全部平铺在 `--root` 下，含 `02_大方向/`、`03_综述检索/`
 #   ③ v8–v10 双源：`01_导师名单/roster_*.json` + `05_学院官网/`
 # **每一句结论都从文件里读**：文件不在就写「未产出」，不写死任何历史案例的话。
@@ -134,7 +134,7 @@ def _status_lines(status: dict) -> list[str]:
 # 链路判别与「同一日期目录」定位
 #
 # 为什么要分模式：交付索引原先**只**认本科入门链路（阶段 N→S→R→R2）的
-#   布局（`outputs/01_导师名单/`、`outputs/04_领域概貌/`）。作者论文链路
+#   布局（`outputs/01_导师名单/`、`outputs/03_领域概貌/`）。作者论文链路
 #   （阶段 0→I）的产物根本不在那些目录里，于是整篇索引全写「未产出」，
 #   同目录下真实存在的解读卡、综述卡、PDF 一个都没列 —— 而且**退出码仍是 0**，
 #   调用方看不出这是一份答非所问的交付物。
@@ -547,11 +547,11 @@ def main(argv: list[str] | None = None) -> int:
              (rdir / "tasks") if rdir else None),
             ("逐篇正文全文（软换行，供分段读取）", (rdir / "fulltext") if rdir else None),
             ("解读卡", (rdir / "results") if rdir else None),
-            ("逐卡机械汇总（全量共识 / 争议 / 术语）",
-             (rdir / "领域概貌.md") if rdir else None),
-            ("**主交付物**：面向本科生的领域概貌（跨卡综合）",
-             _pick([OUT / "04_领域概貌" / "领域概貌.md",
-                    (rdir / "领域概貌.md") if rdir else None])),
+             ("R2 综合底稿（方向 / 共识 / 争议 / 术语）",
+              (rdir / "synthesis_dossier.json") if rdir else None),
+             ("**主交付物**：面向本科生的领域概貌（跨卡综合）",
+              OUT / "03_领域概貌" / "领域概貌.md"),
+
             ("阶段 I《全文清单.md》：逐篇正文/页数/来源通道/未获取原因",
              _pick(sorted(WD.glob("*_paper_Exports/全文清单.md"))
                    + sorted(WD.glob("*/*_paper_Exports/全文清单.md")))),
@@ -572,7 +572,7 @@ def main(argv: list[str] | None = None) -> int:
             ("阶段 R：Europe PMC 原始检索结果", OUT / "03_综述检索" / "europepmc.json"),
             ("自包含任务包", OUT / "03_综述检索" / "reviews" / "tasks"),
             ("解读卡", OUT / "03_综述检索" / "reviews" / "results"),
-            ("**主交付物**：面向本科生的领域概貌", OUT / "04_领域概貌" / "领域概貌.md"),
+            ("**主交付物**：面向本科生的领域概貌", OUT / "03_领域概貌" / "领域概貌.md"),
         ]
     for i, (desc, p) in enumerate(rows, 1):
         state = "未产出" if p is None or not p.exists() else _size(p)

@@ -725,8 +725,8 @@ uv run python scripts/journal_view.py --json         # 原样输出，供二次�
 ```
 <作者名>_汇报PPT_<画布>_<日期>/
 ├── sources/<作者名>_汇报材料.md            # 由《论文解读》+《研究方向综述》汇编
-├── design_spec.md                         # 简化 Strategist 的确定性产物（I–X 全节）
-├── spec_lock.md                           # 同上（canvas/colors/typography/page_rhythm…）
+├── design_spec.md                         # Stage 1/2最终确认后由Strategist撰写（I–X全节）
+├── spec_lock.md                           # 从已确认的Design Spec投影（canvas/colors/typography/page_rhythm…）
 ├── svg_output/*.svg                       # 由主 agent **手写**（不得脚本批量生成）
 └── exports/<项目名>_<时间戳>.pptx          # **最终 PPTX 交付物**（＋ validation/*.report.json）
 ```

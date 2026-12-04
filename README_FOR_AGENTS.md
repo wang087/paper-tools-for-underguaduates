@@ -83,8 +83,12 @@
 │   ├── mentors_grouped.json      阶段 S：机读归类结果
 │   └── roster_detail.json        阶段 S：全部导师 + 方向原文
 └── reviews/
-    ├── reviews.json             阶段 R：选定的综述清单（6–12 篇）
-    └── 领域概貌.md               阶段 R2：面向本科生的领域概貌
+    ├── reviews.json              阶段 R：选定的综述清单（6–12 篇）
+    ├── tasks/、results/          阶段 R2：逐篇任务包与解读卡
+    ├── synthesis_dossier.json    阶段 R2：综合底稿
+    └── synthesis_task.json       阶段 R2：终稿综合任务
+outputs/
+└── 03_领域概貌/领域概貌.md       阶段 R2：最终交付（面向本科生）
 ```
 
 ---
@@ -396,7 +400,7 @@ uv run python scripts/agent_poll.py --stage H
 │   ├── refs_curate.py                    #   阶段 H2①：去重 + 方向相关性整理 → 最终列表
 │   ├── refs_prepare.py                   #   阶段 H2②：组装自包含综述任务包（不联网）
 │   ├── refs_build.py                     #   阶段 H2③：回收综述卡 → 《研究方向综述.md》
-│   ├── ppt_brief.py                      #   阶段 P：PPT 材料 + ppt-master 确认后生成 spec/lock
+│   ├── ppt_brief.py                      #   阶段 P：只准备材料、初始化项目；Spec/Lock由确认后的Strategist撰写
 │   ├── knowledge_graph.py                #   [**] 阶段 K：知识图谱（overview/词云/方向聚类）
 │   ├── selftest_pipeline.py              #   [**] 端到端自检（阶段 0→D2→G2→H→H2→K→P，**必跑**）
 │   └── selftest_consent.py               #   Cookie 弹窗自动关闭的离线自检（零网络）
@@ -531,11 +535,12 @@ uv run python scripts/refs_prepare.py --top=40       # 组装自包含综述任�
 #      subagent-driven-review/SKILL.md § 7.1 **综述网络版**）
 uv run python scripts/refs_build.py                  # → 《<作者名>_研究方向综述.md》
 
-# ⑩ 可选 PPT（闸门：--check P）—— 材料自动取自 ⑦ 与 ⑨ 的产物
+# ⑩ 可选 PPT（闸门：--check P）—— 阶段0只确认是否制作
 uv run python scripts/ppt_brief.py --pages=standard
-#     → 整理材料并初始化 ppt-master 项目；随后必须完成两阶段设计确认
-#     → 确认后才生成 design_spec.md / spec_lock.md
-#     余下按 ppt-integration/SKILL.md：手写 SVG → 质检 0 error → 串行导出
+#     → 整理材料并初始化项目；页数仅为初始建议，不是阶段0确认值
+#     → 按 ppt-integration/SKILL.md 完成 Stage 1 与 Stage 2 两步确认
+#     → 最终确认后由 Strategist 生成 design_spec.md / spec_lock.md
+#     余下：主 agent 手写 SVG → 质检 0 error → 串行导出
 ```
 
 > 环境变量：`PAPER_WORKDIR`（本次运行的输出根）、`CDP_PORT`（默认 9222）。
@@ -982,19 +987,22 @@ uv run python scripts/journal_view.py --tail=40        # 只看最后 40 条
 └──                                   # 本 skill
 ```
 
-**PPT 产出（阶段 P，`make_ppt=yes` 时）**：项目落**流程输出根**（默认 `PAPER_WORKDIR`，
-即上图的 `<作者名>/`），**不落** `vendor/ppt-master/projects/` ——
-产物混在依赖目录里不利交付，也不该随发行包分发。
+**PPT 产出（阶段 P，`make_ppt=yes` 时）**：阶段 0 只确认是否进入 P；页数、画布、模板/自由设计及视觉方案在 ppt-master Stage 1 / Stage 2 确认。项目落**流程输出根**（默认 `PAPER_WORKDIR`），**不落** `vendor/ppt-master/projects/`。
 
 ```
 <作者名>_汇报PPT_<画布>_<日期>/
-├── sources/<作者名>_汇报材料.md            # 由《论文解读》+《研究方向综述》汇编
-├── confirm_ui/result.json                 # ppt-master 两阶段设计确认回执
-├── design_spec.md                         # 基于确认方案生成（I–X 全节）
-├── spec_lock.md                           # 基于确认方案锁定（canvas/colors/typography/page_rhythm…）
-├── svg_output/*.svg                       # 由主 agent **手写**（不得脚本批量生成）
-└── exports/<项目名>_<时间戳>.pptx          # **最终 PPTX 交付物**（＋ validation/*.report.json）
+├── sources/<作者名>_汇报材料.md            # 由阶段 H/H2 材料汇编
+├── confirm_ui/recommendations.stage1.json  # Stage 1 确认提案（UI流程）
+├── confirm_ui/template_selection.json      # Stage 1 模板/自由设计选择（UI流程）
+├── confirm_ui/recommendations.stage2.json  # Stage 2 最终方案提案（UI流程）
+├── confirm_ui/result.json                  # Stage 2 最终确认回执（UI流程）
+├── design_spec.md                          # 仅最终确认后由 Strategist 撰写
+├── spec_lock.md                            # 从已确认的 Design Spec 投影
+├── svg_output/*.svg                        # 由主 agent **手写**（不得脚本批量生成）
+└── exports/<项目名>_<时间戳>.pptx           # **最终 PPTX 交付物**（＋ validation/*.report.json）
 ```
+
+> 聊天确认路径保留相同的 Stage 1 / Stage 2 决策，但不要求生成上述 UI 回执文件。
 
 > `--outdir=<路径>` 覆盖输出根（默认 `<PAPER_WORKDIR>`）；
 > `--project-name=<名>` 默认 `<作者名>_汇报PPT`，ppt-master 的 project_manager

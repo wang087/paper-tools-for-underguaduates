@@ -1,22 +1,17 @@
 # -*- coding: utf-8 -*-
 # ─────────────────────────────────────────────────────────────
-# 阶段 P：PPT 生成 —— ppt-master 整合 + **简化 Strategist Phase**
+# 阶段 P：PPT 材料准备 —— ppt-master 整合
 #
-# 材料来源（用户指定，不需要另行准备）：
-#   ① 《<作者名>_论文解读.md》     → 该作者文献亮点解读
-#   ② 《<作者名>_研究方向综述.md》  → 阶段 H2 产出的 review 结果
+# 阶段 0 的 make_ppt 只决定是否进入本阶段。页数、画布、受众/沟通契约、模板、
+#   视觉风格、颜色、字体、图标与图片策略均在 ppt-master Stage 1 / Stage 2 确认。
 #
-# 本脚本做三件事：
-#   ① 把上面两份材料**结构化**成 ppt-master 的 source（Markdown）；
-#   ② 调 ppt-master 的 project_manager.py 初始化项目并导入 source；
-#   ③ 先生成材料并进入 ppt-master 的两阶段确认；确认结果为
-#      stage=final/status=confirmed 后，才生成 `design_spec.md` 与 `spec_lock.md`。
-#      设计风格、配色、字体、图标和图片策略不得由本脚本静默决定。
+# 本脚本只做两件事：
+#   ① 把阶段 H / H2 的结构化材料整理成 source Markdown；
+#   ② 初始化流程输出根下的项目、写入 source 并导入。
 #
-# [WARN] 不得跳过：Step 3 候选准备与 Step 4 两阶段用户确认。
-#   用户选择制作 PPT 后，必须确认 free_design/templates、设计风格、配色、字体、
-#   图标与图片策略，再生成 design_spec/spec_lock；确认前不得写入这两份文件。
-#   Step 5 之后仍由主 agent 手写 SVG、质检并串行导出。
+# 本脚本**不生成** `design_spec.md` / `spec_lock.md`。最终确认后由 ppt-master
+#   Strategist 根据 Stage 1 / Stage 2 的结果撰写和校验；不得用固定风格覆盖确认值。
+#   Stage 6 之后仍由主 agent 手写 SVG、质检并串行导出。
 #
 # 用法：
 #   uv run python scripts/ppt_brief.py
@@ -25,10 +20,10 @@
 #                                     项目落 <WD>/<作者名>_汇报PPT_<画布>_<日期>
 #     --project-name=<项目名>         默认 <作者名>_汇报PPT
 #     --title=<PPT 标题>              默认「<作者名> 研究工作汇报」
-#     --pages=short|standard|long     默认读准备阶段计划，再默认 standard
-#     --canvas=ppt169                 画布格式（默认 PPT 16:9）
+#     --pages=short|standard|long     阶段 P 初始页数建议（默认 standard；最终以 Stage 2 确认为准）
+#     --canvas=ppt169                 项目初始化时的画布建议（默认 PPT 16:9；最终以确认结果为准）
 #     --lang=zh-CN                    内容语言
-#     --dry-run                       只打印将要写什么，不落盘、不调用 ppt-master
+#     --dry-run                       只打印将要准备什么，不落盘、不调用 ppt-master
 #     --no-graphs                     不接入阶段 K 的图谱与方向综述整理
 #     --self-test                     纯逻辑自检（不联网、不落盘）
 #
@@ -596,7 +591,8 @@ def build_source_md(highlights, review, title, graphs=None, dirmap=None,
 
 
 # ══════════════════════════════════════════════════════════════
-# 简化 Strategist：确定性生成 design_spec.md
+# 离线 Spec 骨架测试夹具：仅供 self-test，不参与阶段 P 的正式 Spec/Lock 生成。
+# 正式 Spec/Lock 由 ppt-master Strategist 根据 Stage 1 / Stage 2 最终确认结果撰写。
 # ══════════════════════════════════════════════════════════════
 PALETTE = [
     ("primary", "#1B3A6B", "主色，深蓝：标题、主导航、页眉"),
@@ -943,9 +939,8 @@ def gen_design_spec(title, canvas_key, parts, source_rel, highlights,
             L.append(f"> [WARN] **素材受限（{group}）**：{note}")
     L.append(f"> **素材来源**：`{source_rel}`（本 Spec 的全部事实均取自该文件，"
              "不引入外部新事实）。")
-    L.append("> **生成方式**：由《流程》阶段 P 的 `ppt_brief.py` **确定性生成**，"
-             "跳过了 ppt-master 默认的 Step 3 模板候选与 Step 4 两阶段确认"
-             "（详见 `ppt-integration/SKILL.md`）。")
+    L.append("> **离线自检夹具**：此固定骨架仅用于 `--self-test`，不用于正式阶段 P。"
+             "正式 Spec/Lock 必须由 Strategist 根据 Stage 1 / Stage 2 的最终确认结果撰写。")
     L.append("")
     return "\n".join(L)
 
@@ -1289,8 +1284,9 @@ def main() -> int:
         print(
             "用法：python scripts/ppt_brief.py [选项]\n"
             "\n"
-            "阶段 P：把阶段 H 的解读卡与阶段 H2 的综述结果汇编成 ppt-master 的\n"
-            "source，并在 ppt-master 两阶段确认完成后生成 design_spec.md / spec_lock.md。\n"
+            "阶段 P：把阶段 H/H2 材料汇编成 source 并初始化项目；不生成 Spec/Lock。\n"
+            "阶段 0 只确认是否制作 PPT；页数、画布、风格等在 ppt-master Stage 1 / Stage 2 决定。\n"
+            "最终确认后由 Strategist 根据完整 result.json 撰写 design_spec.md / spec_lock.md。\n"
             "素材档位（interpret_tier / review_interpret_tier）读自阶段 0 的\n"
             "  <PAPER_WORKDIR>/.work_cdp/prepare_plan.json；缺失或非法时回退\n"
             "  L2 / L3 并在 stderr 提示，不报错退出。\n"
@@ -1301,11 +1297,9 @@ def main() -> int:
             "                       项目名 <作者名>_汇报PPT；**不落 vendor/ppt-master/projects/**）\n"
             "  --project-name=<名>   项目名（默认 <作者名>_汇报PPT）\n"
             "  --title=<标题>        PPT 标题（默认「<作者名> 研究工作汇报」）\n"
-            "  --pages=short|standard|long   页数预算（默认读 prepare_plan.json\n"
-            "                       的 ppt_pages，再默认 standard）\n"
-            "  --canvas=ppt169|ppt43         画布格式（默认 ppt169）\n"
+            "  --pages=short|standard|long   初始页数建议（默认 standard；最终页数由 Stage 2 确认）\n"
+            "  --canvas=ppt169|ppt43         项目初始化时的画布建议（默认 ppt169；最终值由确认流程决定）\n"
             "  --lang=zh-CN          内容语言\n"
-            "  --audience=<文本>     受众描述\n"
             "  --dry-run             只打印将要写什么，不落盘、不调 ppt-master\n"
             "  --no-graphs           不接入阶段 K 的图谱与方向综述整理\n"
             "  --check-svg=<路径>     手写 SVG 转义预检（裸 `<` / 裸 `&` → 行号 + 修法）；\n"
@@ -1323,8 +1317,7 @@ def main() -> int:
 
     log = get("ppt")
     dry = "--dry-run" in sys.argv
-    plan = load_json(CDPDIR / "prepare_plan.json", {}) or {}
-    pages = _argval("pages") or plan.get("ppt_pages") or "standard"
+    pages = _argval("pages") or "standard"
     if pages not in PAGE_BUDGET:
         print(f"[X] --pages 取值 {pages!r} 不在 {list(PAGE_BUDGET)} 内")
         return 2
@@ -1340,7 +1333,6 @@ def main() -> int:
     title = _argval("title") or f"{AUTHOR} 研究工作汇报"
     project = _argval("project-name") or f"{AUTHOR}_汇报PPT"
     lang = _argval("lang", "zh-CN")
-    audience = _argval("audience") or "课题组老师与同学（同方向，熟悉基本概念）"
 
     # ── PPT 项目落点：与流程输出目录**统一** ──────────────────
     #   默认落 <流程输出根> WD（= PAPER_WORKDIR 或 run_root()），项目名
@@ -1386,25 +1378,22 @@ def main() -> int:
     parts = build_slides(highlights, review, PAGE_BUDGET[pages], title=title,
                          graphs=graphs, dirmap=dirmap, tiers=tiers)
     n_pages = sum(len(b) for _, b in parts)
-    # design_spec/spec_lock 延迟到项目初始化且确认回执存在后生成。
+    # 当前页数仅作 Stage 1/2 的初始建议；正式页数与页面设计由 Stage 2 确认。
     if n_pages < n_low:
-        print(f"[INFO] 素材只支撑 {n_pages} 页（{pages} 档预算 {n_low}–{n_high} 页）—— "
-              f"**按实际页数写 Spec**，不补内容凑页数。"
-              f"想要更多页请先补阶段 H/H2 的素材。")
+        print(f"[INFO] 当前素材估计支撑 {n_pages} 页（{pages} 档初始预算 {n_low}–{n_high} 页）。"
+              "最终页数请在 Stage 2 按材料与汇报目标确认；不要补编内容凑页数。")
 
     if dry:
-        print("\n--- 将要写入 ---")
+        print("\n--- 将要准备 ---")
         print(f"  ppt-master 根：{ppt_dir}")
-        print(f"  项目名：{project}（画布 {canvas}，预算 {n_low}–{n_high} 页，"
-              f"Spec 里写实际 {n_pages} 页）")
+        print(f"  项目名：{project}（初始化画布建议 {canvas}；页数建议 {n_low}–{n_high} 页）")
         print(f"  输出根：{outdir}（≠ vendor/ppt-master/projects/，与流程输出目录统一）")
         print(f"  sources/{AUTHOR}_汇报材料.md  （{len(source_md)} 字符）")
-        print("  confirm_ui/recommendations.stage1.json / stage2.json（由 ppt-master 确认流程生成）")
-        print("  design_spec.md / spec_lock.md（仅在最终确认后生成）")
-        print("  + 调 project_manager.py init，然后进入两阶段设计确认")
+        print("  仅初始化项目并导入 source；不写 design_spec.md / spec_lock.md")
+        print("  后续由 ppt-master 执行 Stage 1 / Stage 2 两步确认")
         return 0
 
-    # ── ① 初始化 ppt-master 项目 ──────────────────────────────
+    # ── 初始化项目并准备材料；Spec/Lock 由最终确认后的 Strategist 撰写 ──
     pm = ppt_dir / "skills" / "ppt-master" / "scripts" / "project_manager.py"
     if not pm.exists():
         print(f"[X] 找不到 {pm}")
@@ -1418,8 +1407,6 @@ def main() -> int:
         return 1
     proj_path = parse_project_path(init.stdout)
     if not proj_path:
-        # 兜底：取输出根下最新目录（**当年那份在 ppt_dir/projects/ 下找的写法已废弃** ——
-        #   项目早已改落 WD，再去依赖目录里找只会落空）
         cands = sorted(outdir.glob(f"{project}*"), key=lambda p: p.stat().st_mtime)
         proj_path = cands[-1] if cands else None
     if not proj_path or not proj_path.is_dir():
@@ -1428,26 +1415,7 @@ def main() -> int:
         return 1
     print(f"[OK] ppt-master 项目：{proj_path}")
 
-    # 初始化项目后进入 ppt-master 两阶段确认；确认前不生成 Spec。
-    confirmation_file = proj_path / "confirm_ui" / "result.json"
-    confirmed = load_json(confirmation_file, {}) or {}
-    if confirmed.get("stage") != "final" or confirmed.get("status") != "confirmed":
-        print("[STOP] 已初始化项目，但尚未完成 ppt-master 两阶段确认。")
-        print("       请先确认自由设计/模板、设计风格、配色、字体、图标与图片策略，")
-        print("       再重新运行本命令生成 design_spec.md / spec_lock.md。")
-        return 3
-    spec = gen_design_spec(title, canvas, parts,
-                           f"sources/{AUTHOR}_汇报材料.md",
-                           highlights, review, audience, graphs=graphs,
-                           tiers=tiers, confirmed=confirmed)
-    lock = gen_spec_lock(title, canvas, n_pages, audience, tiers=tiers,
-                         confirmed=confirmed)
-    print("[OK] 已读取 ppt-master 最终确认设计方案")
-
-    # ── ② 写入 source 与 spec/lock ────────────────────────────
     (proj_path / "sources").mkdir(exist_ok=True)
-    # 图谱复制进项目 images/：ppt-master 的 `<image href>` 从项目内取图，
-    #   不复制过去就会指向项目外路径（导出的 PPTX 里变成断链）。
     if graphs:
         imgdir = proj_path / "images"
         imgdir.mkdir(exist_ok=True)
@@ -1457,45 +1425,28 @@ def main() -> int:
         print(f"已复制 {len(graphs)} 张图谱 → {imgdir}")
     src = proj_path / "sources" / f"{AUTHOR}_汇报材料.md"
     src.write_text(source_md, encoding="utf-8")
-    (proj_path / "design_spec.md").write_text(spec, encoding="utf-8")
-    (proj_path / "spec_lock.md").write_text(lock, encoding="utf-8")
-    print(f"已写入 sources/{src.name} / design_spec.md / spec_lock.md（基于已确认设计方案）")
 
-    # ── ③ 导入 source（让 ppt-master 的 intake 也认账）──────────
     imp = run([sys.executable, str(pm), "import-sources", str(proj_path), str(src)],
               cwd=ppt_dir)
     if imp.returncode != 0:
-        print("[WARN] import-sources 未成功（不影响手写 SVG 路径，但请知悉）：")
+        print("[WARN] import-sources 未成功（仍可按源材料手动继续，但请先排查）：")
         print((imp.stdout or imp.stderr)[-1200:])
 
-    # ── ④ 校验（ppt-master 自己的校验器，不是我方自说自话）──────
-    val = run([sys.executable, str(pm), "validate", str(proj_path)], cwd=ppt_dir)
-    ok = val.returncode == 0
-    print(("[OK]" if ok else "[WARN]") + " project_manager.py validate："
-          + ("通过" if ok else "未通过"))
-    if not ok:
-        print((val.stdout or val.stderr)[-1500:])
-
-    sk = ppt_dir / "skills" / "ppt-master" / "SKILL.md"
-    print("\n下一步（阶段 P 剩余部分，由 agent 按 ppt-master 流程执行）：")
-    print(f"  1) 读 {sk}")
-    print(f"  2) **跳过 Step 3 / Step 4 的两阶段确认** —— design_spec.md 与 "
-          f"spec_lock.md 已生成，等价于 Stage 1 + Stage 2 已确认（简化 Strategist）")
+    print("\n[PPT 项目与材料已准备完毕；尚未生成 design_spec.md / spec_lock.md。]")
+    print("下一步：按 ppt-integration/SKILL.md 执行 ppt-master Stage 1 与 Stage 2 两步确认；")
+    print("最终确认后由 Strategist 根据确认结果撰写并校验 Spec/Lock，再进入手写 SVG 与导出。")
     if graphs:
-        print(f"  3) Step 5 图像获取：**跳过** —— §VIII 里的 {len(graphs)} 张图谱是"
-              f" `Acquire Via: user` / `Status: Existing`（已在项目 images/ 内，无需获取）")
+        print(f"Stage 5 图像资源已准备：{len(graphs)} 张图谱位于 {proj_path / 'images'}。")
     else:
-        print(f"  3) Step 5 图像获取：跳过（§VIII 无数据行；如需图谱先跑阶段 K）")
-    print(f"  4) Step 6 **手写** {proj_path / 'svg_output'} 下的每页 SVG")
-    print(f"  5) Step 7 串行导出：finalize_svg.py → svg_to_pptx.py（先跑 "
-          f"svg_quality_checker.py 到 0 error）")
-    print(f"\n项目路径：{proj_path}")
-    journal("P", "ppt.brief", project=str(proj_path), canvas=canvas,
-            n_pages=n_pages, n_highlights=len(highlights),
-            n_review_cards=len(review["cards"]), validate_ok=ok, lang=lang,
-            interpret_tier=tiers["interpret_tier"],
-            review_interpret_tier=tiers["review_interpret_tier"])
-    log.info(f"[OK] 阶段 P（材料与 Spec 生成）完成 → {proj_path}")
+        print("当前没有图谱资源；需要图谱页时先执行阶段 K，再准备 PPT 项目。")
+    print(f"项目路径：{proj_path}")
+    journal("P", "ppt.prepare", project=str(proj_path), canvas_hint=canvas,
+            pages_hint=pages, n_pages_estimate=n_pages,
+            n_highlights=len(highlights), n_review_cards=len(review["cards"]),
+            lang=lang, interpret_tier=tiers["interpret_tier"],
+            review_interpret_tier=tiers["review_interpret_tier"],
+            specs_written=False)
+    log.info(f"[OK] 阶段 P（材料准备）完成 → {proj_path}")
     return 0
 
 

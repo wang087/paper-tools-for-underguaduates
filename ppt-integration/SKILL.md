@@ -21,7 +21,7 @@ description: SKILL.md 的子流程（阶段 P）——把 ppt-master 的演示�
 > |---|---|---|
 > | 顶层路由 | Generate / Create Template / Fill / Enhance 四条 | **不改**。本流程只用 Generate |
 > | Step 1–2（source 转换、项目初始化） | 原样 | **不改**，由 `ppt_brief.py` 代为调用 |
-> | Step 3（模板候选准备） | 准备四个注册库的候选 | **保留** —— Stage 1 展示自由设计/模板选择 |
+> | Step 3（模板候选准备） | 准备四个注册库的候选 | **保留** —— Stage 1 展示自由设计/模板选择；阶段0只决定是否进入本阶段 |
 > | Step 4（Strategist Phase，两阶段阻塞式确认） | Confirm UI 或聊天确认 → 撰写 `design_spec.md` / `spec_lock.md` | **保留确认** —— Stage 2 展示至少三个完整设计方向，用户确认设计风格后才生成两份 Spec |
 > | Step 5（图像获取） | 按 §VIII 触发 | **通常跳过** —— 阶段 K 的图谱是 `Acquire Via: user` / `Status: Existing`（已在项目 `images/` 内），不需要"获取"；值为空时也不触发 |
 > | Step 6（Executor 手写 SVG） | 原样 | **不改**。仍由主 agent **手写**每一页，不得用生成器批量产出 |
@@ -80,12 +80,15 @@ description: SKILL.md 的子流程（阶段 P）——把 ppt-master 的演示�
 ## 2. 执行
 
 ```bash
-# ① 生成材料 + design_spec + spec_lock（一条命令）
+# ① 汇编材料并初始化 PPT 项目；--pages 只是初始预算建议，不是阶段0确认值或最终页数
+#    此步不生成 design_spec.md / spec_lock.md
 uv run python scripts/ppt_brief.py --pages=standard
-#    可选：--dry-run 先看会写什么；--title=… --project-name=… --canvas=ppt169
+#    可选：--dry-run 先看准备结果；--title=… --project-name=… --canvas=ppt169
 #    可选：--ppt-dir=<ppt-master 路径>，或用 PPT_MASTER_DIR 环境变量
 
-# ② 页面 SVG 由主 agent **手写**到 <project>/svg_output/
+# ② 按本文件 §3 完成 Stage 1 与 Stage 2 两次确认；最终确认前不得写 Spec/Lock
+# ③ 确认完成后由 Strategist 按最终 result.json 生成并审计 Spec/Lock
+# ④ 页面 SVG 由主 agent **手写**到 <project>/svg_output/
 #    这不是一条命令，是 Step 6 的作者工作；必须逐页手写，不得脚本批量生成
 
 # ③a SVG 转义**预检**（手写 SVG 后、跑上游质检前先跑这条）
@@ -111,7 +114,7 @@ uv run python ppt-master/skills/ppt-master/scripts/svg_to_pptx.py <project>
 
 ## 3. Strategist Phase —— 选择并确认设计风格
 
-原 Step 4 的作用是**让用户确认只有用户能定的演示设计选择**。阶段 0 只确认“是否制作 PPT”及页数预算，不替用户决定视觉方案。选择制作 PPT 后，必须按 ppt-master 的 Step 3–4 进入候选准备与两阶段确认：
+原 Step 4 的作用是**让用户确认只有用户能定的演示设计选择**。阶段 0 **只确认是否制作 PPT（`make_ppt=yes/no`）**，不确认页数、画布、受众/沟通契约、模板选择或任何视觉方案。只有 `make_ppt=yes` 时才进入阶段 P；页数预算在 P 阶段作为初始建议，最终页数与风格选择均由 ppt-master 的 Stage 1 / Stage 2 两步确认：
 
 | Step 4 要确认什么 | 本流程的处理 |
 |---|---|
@@ -125,11 +128,10 @@ uv run python ppt-master/skills/ppt-master/scripts/svg_to_pptx.py <project>
 
 **必须遵守的顺序**：
 
-1. `ppt_brief.py` 只负责整理材料、初始化项目和生成 Stage 1 推荐，不得先写 `design_spec.md` / `spec_lock.md`。
-2. 运行 ppt-master 的 Stage 1 确认：用户确认沟通契约及 `free_design` / `templates`。
-3. 如选择模板，先完成模板安装与校验；如选择自由设计，记录 `free_design` 状态。
-4. 运行 ppt-master 的 Stage 2 确认：展示至少三个完整设计方向，用户选择一种设计风格并确认配色、字体、图标和图片策略。
-5. 仅在最终 `result.json` 为 `stage: final` 且 `status: confirmed` 后，生成并校验 `design_spec.md` / `spec_lock.md`。
+1. `ppt_brief.py` 只负责整理材料、初始化项目和给出初始页数预算建议；阶段 0 的 `make_ppt` 只控制是否进入本阶段。不得在用户确认前写 `design_spec.md` / `spec_lock.md`。
+2. 运行 ppt-master 的 Stage 1 确认：用户确认沟通契约及 `free_design` / `templates`。如选择模板，先完成模板安装与校验；如选择自由设计，记录 `free_design` 状态。
+3. 运行 ppt-master 的 Stage 2 确认：用户确定最终页数预算、画布/页面节奏，以及设计风格、配色、字体、图标与图片策略；至少展示三个完整设计方向。
+4. 仅在最终 `result.json` 为 `stage: final` 且 `status: confirmed` 后，由 Strategist 按该确认结果生成并校验 `design_spec.md` / `spec_lock.md`。不得以 `ppt_brief.py` 的预算建议或硬编码风格替代用户的最终选择。
 
 不得伪造确认回执；没有明确确认时必须停在对应闸门。
 
@@ -141,7 +143,7 @@ uv run python ppt-master/skills/ppt-master/scripts/svg_to_pptx.py <project>
 
 | 门 | 判据 | 不通过的处置 |
 |---|---|---|
-| Spec 结构门 | `project_manager.py validate` 通过 | 修 `ppt_brief.py` 的生成逻辑后重跑阶段 P |
+| Spec 结构门 | `project_manager.py validate` 通过 | 按最终确认结果修复 `design_spec.md` / `spec_lock.md`，由 Strategist 重跑校验 |
 | SVG 质检门 | `svg_quality_checker.py` **0 error** | 修对应页面 SVG，不得放行 |
 | 导出后检门 | `validation/*.report.json` 状态为 `passed` 或 `passed-with-warnings`，且 PPTX 文件真的存在 | 按 `failure-recovery.md` 修**所属源产物**，不要降级要求 |
 | 页面设计闭合 | `svg_output/` 是该页可见内容的**完整**来源；`design_spec.md` 与 `spec_lock.md` 不得提供页面上看不见的内容 | 补进 SVG，不得让导出器推断 |
@@ -150,8 +152,7 @@ uv run python ppt-master/skills/ppt-master/scripts/svg_to_pptx.py <project>
 
 ## 5. 常见错误
 
-- [X] **自己再写一份 `design_spec.md`** —— 已有，且上游是决策主体。发现两份冲突时
-  **停下报告**，不要在本地"择优"。
+- [X] **确认前先写 `design_spec.md` / `spec_lock.md`，或另起平行版本** —— 最终确认前两份文件都不得生成；确认后由 Strategist 从唯一 final result 写一份，并以其为后续执行依据。若发现现有文件与 final result 不一致，停下核查，不得自行择优。
 - [X] **用脚本批量生成 SVG 页面** —— 违反 ppt-master 的硬规则，主 agent 必须逐页手写。
 - [X] **把 `--pages` 当作硬性页数** —— 它是预算区间；`design_spec.md §I` 的
   `Page Count` 必须与 §IX 的实际页数**逐页对齐**，改页数要同时改两处。
@@ -166,14 +167,14 @@ uv run python ppt-master/skills/ppt-master/scripts/svg_to_pptx.py <project>
 
 - [ ] 阶段 0 的 `make_ppt` 为 `yes`（否则本阶段整体跳过）
 - [ ] 阶段 H 与/或阶段 H2 已产出解读卡；两边都空时已拒绝启动并说明原因
-- [ ] 已跑 `ppt_brief.py`，且只生成材料与 Stage 1 推荐；未在确认前写入 `design_spec.md` / `spec_lock.md`
+- [ ] 阶段 0 只确认 `make_ppt=yes`；已跑 `ppt_brief.py` 准备材料与项目；未在 Stage 1/2 最终确认前写入 `design_spec.md` / `spec_lock.md`
 - [ ] 已完成 ppt-master Stage 1：确认沟通契约及自由设计/模板模式
 - [ ] 已完成 ppt-master Stage 2：从至少三个完整设计方向中选择并确认设计风格、配色、字体、图标与图片策略
 - [ ] 最终 `result.json` 为 `stage: final` 且 `status: confirmed`
 - [ ] 确认后生成 `design_spec.md` / `spec_lock.md`，且 `project_manager.py validate` 通过
 - [ ] `design_spec.md` 的 §I `Page Count` 与 §IX 实际页数一致
 - [ ] `spec_lock.md` 的 `page_rhythm` 覆盖 P01 到最后一页，无缺号
-- [ ] **未伪造任何 Confirm UI 回执**，未启动确认服务器
+- [ ] **未伪造任何 Confirm UI 回执**；若使用 UI，确认服务器只按 Stage 1 / Stage 2 流程启动并在最终确认后关闭；若使用聊天确认，不伪造 UI 回执
 - [ ] [NEW] **图谱已接入**（若 `make_graphs=yes`）：§VIII 里有 `Acquire Via: user` /
       `Status: Existing` 的行，文件确实在 `<project>/images/` 内
 - [ ] [NEW] **图谱页版式未缩到读不清**：整幅铺放 + 角落叠标题，`Crop Policy: no-crop`

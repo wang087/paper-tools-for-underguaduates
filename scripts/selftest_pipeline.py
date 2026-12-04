@@ -431,8 +431,7 @@ def main() -> int:
         rc, out = run("prepare_stage.py", wd, [
             "--set", "output_format=markdown", "--set", "translate=no",
             "--set", "reverse_refs=yes", "--set", "make_ppt=yes",
-            "--set", "refs_bibliography=yes", "--set", "curate_review=yes",
-            "--set", "ppt_pages=short"], verbose=verbose)
+            "--set", "refs_bibliography=yes", "--set", "curate_review=yes"], verbose=verbose)
         check("阶段 0 生成计划", rc == 0 and (wd / ".work_cdp" / "prepare_plan.json").exists())
         plan = json.loads((wd / ".work_cdp" / "prepare_plan.json").read_text(encoding="utf-8"))
         check("闸门已解析", plan.get("_gates", {}).get("D2") == "run"
@@ -463,8 +462,7 @@ def main() -> int:
         run("prepare_stage.py", wd, [
             "--set", "output_format=markdown", "--set", "translate=no",
             "--set", "reverse_refs=yes", "--set", "make_ppt=yes",
-            "--set", "refs_bibliography=yes", "--set", "curate_review=yes",
-            "--set", "ppt_pages=short"], verbose=verbose)
+            "--set", "refs_bibliography=yes", "--set", "curate_review=yes"], verbose=verbose)
         # 解读档位（v9）默认值：阶段 0 未显式指定时必须落到 L2 / L3
         check("prepare_plan.json 含两个档位键且默认 L2 / L3",
               plan.get("interpret_tier") == "L2"
@@ -493,8 +491,7 @@ def main() -> int:
         # 恢复成开启状态继续后面的测试
         run("prepare_stage.py", wd, [
             "--set", "reverse_refs=yes", "--set", "refs_bibliography=yes",
-            "--set", "curate_review=yes", "--set", "make_ppt=yes",
-            "--set", "ppt_pages=short"], verbose=verbose)
+            "--set", "curate_review=yes", "--set", "make_ppt=yes"], verbose=verbose)
 
         # ── 阶段 0 · 解读档位（v9）：--tier / --set / --audit ────
         print("\n【阶段 0 · 解读档位】--tier 查询 / 改档 / --audit")
@@ -543,7 +540,6 @@ def main() -> int:
         run("prepare_stage.py", wd, [
             "--set", "reverse_refs=yes", "--set", "refs_bibliography=yes",
             "--set", "curate_review=yes", "--set", "make_ppt=yes",
-            "--set", "ppt_pages=short",
             "--set", "interpret_tier=L2", "--set", "review_interpret_tier=L3"],
             verbose=verbose)
         _, so_r, _ = run_split("prepare_stage.py", wd, ["--tier", "H"], verbose=verbose)
@@ -815,19 +811,13 @@ def main() -> int:
             check("报告含词云布局引擎与放置口径（放下/未放下）",
                   "wordcloud" in t and "未放下" in t or "全部放下" in t)
 
-        # ── 阶段 P：PPT ───────────────────────────────────────
-        print("\n【阶段 P】PPT 材料与 Spec 生成")
-        # v17.19：项目改落**流程输出根**（ppt_brief 默认 --outdir=WD），
-        #   不再进 ppt-master/projects —— 自检也据此在 wd 下找新建项目。
+        # ── 阶段 P：PPT 项目与材料准备（不生成 Spec/Lock）────────
+        print("\n【阶段 P】PPT 项目与材料准备")
+        # 项目落在**流程输出根**（不进入 ppt-master/projects）。
         PROJ = wd
-        ppt_root = ppt_master_root()
         ppts = sorted(PROJ.glob(f"{AUTHOR}*"))
         before = set(ppts)
-        # 项目名带本次运行的唯一后缀：`project_manager.py init` 用
-        #   `<项目名>_<画布>_<YYYYMMDD>` 作目录名，**同名当天已存在就直接报错**
-        #   退出。上一次自检中断（或带 --keep）留下的同名目录会让本项永远失败，
-        #   而且失败原因看起来像"PPT 阶段坏了"，与改动无关。
-        #   加后缀后每次运行都有自己的目录，`{AUTHOR}*` 的 glob 与清理逻辑不变。
+        # 项目名带本次运行的唯一后缀，避免上一次自检遗留目录冲突。
         run_tag = time.strftime("%H%M%S")
         rc, out = run("ppt_brief.py", wd,
                       ["--pages=short",
@@ -835,61 +825,17 @@ def main() -> int:
                       verbose=verbose)
         after = set(sorted(PROJ.glob(f"{AUTHOR}*")))
         new = sorted(after - before)
-        gate_blocked = rc == 3
-        check("阶段 P 执行成功或被确认门阻断", rc in (0, 3),
+        check("阶段 P 只准备项目与材料", rc == 0,
               (out.strip().splitlines() or [""])[-1][:90])
         if new:
             proj = new[-1]
-            # 断言项目确实落在**本流程输出根**下（v17.19 起不再落 ppt-master/projects）。
-            #   打包发行版若因路径解析错误把产物写到包外，这条断言会抓到。
             inside = PROJ.resolve() in proj.resolve().parents
-            check("阶段 P 写入了流程输出根（非 ppt-master/projects）", inside,
-                  f"输出根：{PROJ}")
-            if gate_blocked:
-                check("阶段 P 确认门正常阻断", "尚未完成 ppt-master 两阶段确认" in out)
-                check("确认门阻断时不伪造 Spec", not (proj / "design_spec.md").exists()
-                      and not (proj / "spec_lock.md").exists())
-            else:
-                check("design_spec.md / spec_lock.md 已生成",
-                      (proj / "design_spec.md").exists() and (proj / "spec_lock.md").exists())
-                pm = ppt_root / "skills" / "ppt-master" / "scripts" / "project_manager.py"
-                p = subprocess.run([sys.executable, str(pm), "validate", str(proj)],
-                                   capture_output=True, text=True, encoding="utf-8",
-                                   errors="replace")
-                check("ppt-master 自己的 validate 通过", p.returncode == 0,
-                      (p.stdout or "").strip().splitlines()[-1][:80])
-                check("Spec 的 Page Count 与 §IX 页数一致", _spec_consistent(proj))
-                spec_txt = (proj / "design_spec.md").read_text(encoding="utf-8")
-                check("阶段 K 图谱已写入 §VIII（Acquire Via: user）",
-                      "知识图谱" in spec_txt and "| user | Existing |" in spec_txt)
-                n_img = len(list((proj / "images").glob("*知识图谱*")))
-                check("图谱已复制进项目 images/", n_img >= 1, f"{n_img} 张")
-
-                # 档位必须落到**三份产物**上：source md / design_spec.md /
-                #   spec_lock.md。否则读材料的人无从知道"写浅了"是档位约定
-                #   还是漏写，而 spec_lock.md 的档位行还必须是合法 `- ` 数据行
-                #   （它是严格 schema，多一个 `##` 段就会被判 unknown section）。
-                plan_p = json.loads((wd / ".work_cdp" / "prepare_plan.json")
-                                    .read_text(encoding="utf-8"))
-                wa = plan_p.get("interpret_tier") or "L2"
-                wr = plan_p.get("review_interpret_tier") or "L3"
-                lock_txt = (proj / "spec_lock.md").read_text(encoding="utf-8")
-                sdir = proj / "sources"
-                src_txt = ""
-                if sdir.is_dir():
-                    cands = sorted(sdir.glob("*.md"))
-                    if cands:
-                        src_txt = cands[0].read_text(encoding="utf-8")
-                marks = {"design_spec.md": f"作者论文解读 {wa}" in spec_txt
-                         and f"研究方向综述 {wr}" in spec_txt,
-                         "spec_lock.md": f"作者论文解读 {wa}" in lock_txt
-                         and f"研究方向综述 {wr}" in lock_txt,
-                         "source md": f"作者论文解读 {wa}" in src_txt
-                         and f"研究方向综述 {wr}" in src_txt}
-                check("档位记录进 source md / design_spec.md / spec_lock.md",
-                      all(marks.values()),
-                      f"阶段 0 档位 H={wa} H2={wr}；"
-                      + "、".join(f"{k}={'[OK]' if v else '[X]'}" for k, v in marks.items()))
+            check("阶段 P 项目位于流程输出根", inside, f"输出根：{PROJ}")
+            sources = sorted((proj / "sources").glob("*.md"))
+            check("项目 source 已准备", bool(sources), f"source 数量={len(sources)}")
+            check("阶段 P 准备阶段不写 Spec/Lock",
+                  not (proj / "design_spec.md").exists()
+                  and not (proj / "spec_lock.md").exists())
             if not keep:
                 shutil.rmtree(proj, ignore_errors=True)
         else:

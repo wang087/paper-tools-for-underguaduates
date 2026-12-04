@@ -167,7 +167,6 @@ uv run python scripts/route_databases.py --self-test         # 自检路由表
 1. **类型优先**：Review / Systematic Review / Meta-analysis / Survey > 原始研究；
 2. **影响力**：被引次数高、发表在 CNS 及高水平刊物、领域内公认；
 3. **时效性**：近 3–5 年优先（经典奠基性综述可放宽）；
-4. **开放获取优先**：本科生常无法访问付费文献，优先选有 OA 全文的。
 
 **产出** `.work_cdp/reviews/reviews.json`（结构同阶段 H 的任务输入格式）：
 
@@ -424,7 +423,7 @@ uv run python scripts/reviews_build.py --topic "阿尔茨海默病早期诊断"
 | 术语 | 保留专业术语       | **解释术语**，必要时给中文对照                            |
 | 产出 | 深度解读报告       | **领域概貌**：入门读物 + 关键概念 + 争议点 + 下一步读什么 |
 
-**产出** `.work_cdp/reviews/领域概貌.md`，建议结构：
+**最终交付物**：`<WORKDIR>/outputs/03_领域概貌/领域概貌.md`。R2 的任务包、结果卡、综合底稿与 `synthesis_task.json` 等中间文件留在 `.work_cdp/reviews/`。建议结构：
 
 ```markdown
 # <方向> 领域概貌（面向本科生）

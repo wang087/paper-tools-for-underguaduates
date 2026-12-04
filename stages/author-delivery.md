@@ -9,35 +9,29 @@
 > **闸门**：`uv run python scripts/prepare_stage.py --check P`
 > （退出码 3 = 准备阶段 `make_ppt=no`，本阶段跳过）
 >
-> **执行手册**：`ppt-integration/SKILL.md`（**必读**，含简化的 Strategist 说明与质量门）
+> **执行手册**：`ppt-integration/SKILL.md`（**必读**，含 Stage 1 / Stage 2 两步确认与确认后质量门）
 
-**材料来源（用户指定，不需另行准备）**：
+**材料来源**：优先使用《`<作者名>_论文解读.md`》与阶段 H2 的《`<作者名>_研究方向综述.md`》；至少一类结构化解读材料非空。缺少 H2 时不得虚构综述网络内容，按 `ppt-integration/SKILL.md` 省略相应页面或停止该素材分支。
 
-1. 《`<作者名>_论文解读.md`》 —— 该作者**文献亮点解读**
-2. 《`<作者名>_研究方向综述.md`》 —— 阶段 H2 的 **review 结果**
+**确认与产物顺序（不可倒置）**：
+
+1. 阶段 0 的 `make_ppt` **只决定是否进入阶段 P**；不在阶段 0 确认页数、画布、模板/自由设计或任何视觉方案。
+2. 进入阶段 P 后，先整理素材并初始化项目。`--pages` 只作为初始预算建议，不是已确认页数，也不能替代后续选择。
+3. 按 [`ppt-integration/SKILL.md`](../ppt-integration/SKILL.md) 完成 **Stage 1 → Stage 2** 两步确认：Stage 1 确认沟通契约与模板/自由设计；Stage 2 确认最终页数预算、画布及风格、配色、字体、图标、图片方案等。
+4. 只有最终确认结果为 `stage: final` 且 `status: confirmed` 后，才由 Strategist 依据确认结果生成并校验 `design_spec.md` / `spec_lock.md`。不得以脚本默认值或硬编码风格替代用户选择；不得伪造确认回执。
+5. Spec/Lock 通过校验后，主 agent **手写**每页 SVG；先做转义预检，再做 SVG 质检，最后按 ppt-master Step 7 串行导出。
 
 ```bash
-# ① 生成材料 + design_spec.md + spec_lock.md（一条命令）
+# ① 准备材料与项目；页数仅为初始建议，最终页数由 Stage 2 确认
 uv run python scripts/ppt_brief.py --pages=standard
-# ② 页面 SVG 由主 agent **手写**（ppt-master Step 6；不得脚本批量生成）
-# ③ 转义预检：手写 SVG 里的裸 `<` / 裸 `&` 会让 XML 无法解析；
-#    先跑这条（定位到行 + 给修法），再跑上游质检 —— 上游只报 invalid token，看不出根因
+# ② 完成 Stage 1 与 Stage 2 确认，确认前不得生成 design_spec.md / spec_lock.md
+# ③ 确认后由 Strategist 生成/审计 Spec 与 Lock，再继续手写 SVG
+# ④ 转义预检（裸 < / 裸 & 会破坏 XML）
 uv run python scripts/ppt_brief.py --check-svg <project>/svg_output
-# ④ svg_quality_checker.py 必须 0 error
-# ⑤ Step 7 三条命令串行导出：total_md_split → finalize_svg → svg_to_pptx
+# ⑤ svg_quality_checker.py 必须 0 error
+# ⑥ Step 7 三条命令串行导出：total_md_split → finalize_svg → svg_to_pptx
 ```
 
-**本流程对 ppt-master 的改动 = 简化 Strategist Phase**：
-
-| 原环节                                                     | 处置                                                                                                                                                                                                           |
-| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Step 3 模板候选准备                                        | **跳过**（不套模板，走自由设计）                                                                                                                                                                         |
-| Step 4 两阶段**阻塞式确认**（Confirm UI / 聊天确认） | **跳过交互，保留产物** —— `design_spec.md`（含 I–X 全节）与 `spec_lock.md` 由 `ppt_brief.py` **确定性生成**，因为阶段 0 已把受众/意图/页数/画布等选择收齐，**原地已无可确认的内容** |
-| Step 1–2 / 5 / 6 / 7                                      | **不改**：source 导入、图像获取触发、**手写 SVG**、串行导出与导出后检全部保留                                                                                                                      |
-
-> [STOP] **不得伪造确认**：不启动 Confirm UI、不写 `confirm_ui/` 回执、
-> 不生成"Stage 1/Stage 2 已确认"的假状态。上游流水线就是决策主体，
-> 两份 Spec 文件就是决策证据。详见 `ppt-integration/SKILL.md` §3。
 
 **自动接入阶段 K 的图谱与方向综述整理**
 
@@ -48,8 +42,9 @@ uv run python scripts/ppt_brief.py --check-svg <project>/svg_output
 | 方向综述整理            | 新增「三、方向综述整理」材料节与对应页面：每个方向 → 最紧密综述 + 已确认结论 + 未解决问题。数据源与《研究方向综述》**同源**，保证口径一致                                                                                  |
 | 关闭                    | `--no-graphs` 可整体不接入                                                                                                                                                                                                      |
 
-**产出**：`ppt-master/projects/<项目名>/exports/<项目名>_<时间戳>.pptx`
-＋ `validation/*.report.json`。
+**产出**：PPT 项目落在流程输出根（默认 `PAPER_WORKDIR`，不落入 `vendor/ppt-master/projects/`）：
+`<PAPER_WORKDIR>/<项目名>_<画布>_<日期>/exports/<项目名>_<时间戳>.pptx`
+＋同项目下 `validation/*.report.json`。
 
 ---
 
