@@ -42,6 +42,9 @@ uv run --with websocket-client --with pypdf --with opencv-python --with numpy --
   未设置时 `_run_host_solver()` 直接返回 False，日志里不会出现「宿主机点击 solver」（静默 0 次点击）；
   且目标页必须 `visibility=visible && hasFocus()==true`，否则按 §5.2 拒点（置前轮询最多 2.5s）。
   `reviews_fulltext.py --cdp` 已默认导出这两个开关（`UC_NO_HOST_CLICK=1` 可禁用）。
+- **宿主机点击的产物目录**：`UC_HOST_OUT` 指定，默认 `<WORKDIR>/.work_cdp/host_click/`
+  （每篇一个子目录，内含截图与 `solver.log`）。该目录不可写时点击链路直接失败，
+  失败会以「该篇下载失败」写进 `fulltext_state.json` 的 `pdf_error` —— 排查点击不生效时先看这里。
 - **[STOP] 特别提醒：不得用"关掉点击"代替排查。** 跑批、压测、排查问题时，
   禁止为了让流程"先跑通"把 `UC_HOST_CLICK` 置 0，再把结果当成站点或环境的结论。
   - `UC_HOST_CLICK=0` 的轮次只算**诊断轮**：其中的 `challenge` 失败**不计入成功率**，

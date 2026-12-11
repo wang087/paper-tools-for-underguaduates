@@ -556,7 +556,7 @@ def _run_host_solver(c: CDP, doi: str, log, tag: str = "host") -> bool:
         log.warn("  GetForegroundWindow=0（当前无前台窗口）；仍尝试宿主机点击，"
                  "失败会在 solver.log 中给出原因")
     import subprocess as _sp
-    out = pathlib.Path(os.environ.get("UC_HOST_OUT", r"C:\s2\artifacts\cf\flow")) / (
+    out = pathlib.Path(os.environ.get("UC_HOST_OUT") or (CDPDIR / "host_click")) / (
         re.sub(r"[^0-9A-Za-z]+", "_", doi)[:60] + ("" if tag == "host" else f"_{tag}"))
     out.mkdir(parents=True, exist_ok=True)
     pid = _browser_pid(getattr(c, "port", 0))
