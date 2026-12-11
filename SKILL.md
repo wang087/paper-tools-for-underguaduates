@@ -1,6 +1,6 @@
 ---
 name: author-paper-analysis
-description: 面向本科生文献检索与科研辅助的全流程 Agent 工作流。给定用户的一句话研究意向，自动完成"大方向确定（拆解输入、匹配关键词群）→ 匹配细分专业（从学校学部官网抓取导师名单与研究方向、归类后等用户选择）→ 多源综述检索（按方向选库：Europe PMC / OpenAlex / arXiv / 预印本，综述优先）→ 领域概貌解读"，随后可选地接入作者论文分析（成果列表 / 全文获取 / 中文翻译 / 深度解读 / 研究方向综述 / 知识图谱 / PPT）。用于本科生进实验室选导师、大学生研究计划选题、"科学与社会"类课程文献查找与综述写作等场景。
+description: 面向本科生文献检索与科研辅助的全流程 Agent 工作流。给定用户的一句话研究意向，自动完成"大方向确定（拆解输入、匹配关键词群）→ 匹配细分专业（从学校学部官网抓取导师名单与研究方向、归类后等用户选择）→ 多源综述检索（按方向选库：Europe PMC / OpenAlex / arXiv / 预印本，综述优先）→ 领域概貌解读"，随后可选地接入作者论文分析（成果列表 / 全文获取 / 中文翻译 / 深度解读 / 研究方向综述 / 知识图谱 / PPT / 联系导师邮件）。用于本科生进实验室选导师、大学生研究计划选题、"科学与社会"类课程文献查找与综述写作等场景。
 ---
 # 本科生文献检索与科研辅助全流程（Author Paper Analysis · 本科版）
 
@@ -69,7 +69,7 @@ description: 面向本科生文献检索与科研辅助的全流程 Agent 工作
 >    · **不得替用户默认** —— 未获明确答复的项按「**不新增**」处理（保守），
 >      并在该阶段产出里如实标注「该项未确认、未执行」。
 >    · **阶段 0 的选项尤其不得打包** —— 例如**综述档位**、**输出物格式**、
->      **是否翻译**、**是否制作 PPT** 分属四个**互相独立**的选择，
+>      **是否翻译**、**是否制作 PPT**、**是否写联系导师邮件** 分属五个**互相独立**的选择，
 >      必须**分别确认**，不得合并为一次确认。
 >    · 判据：**用户能否对每一项单独说「是 / 否」**。做不到，就是合并确认。
 >
@@ -86,7 +86,7 @@ description: 面向本科生文献检索与科研辅助的全流程 Agent 工作
 >    **项目文档（含 `SKILL.md`、`README*.md`、`docs/`）只保留
 >    当前最新有效版本** —— 不累积「vN 改了什么」「本次改动」「旧规则对比」等
 >    历史叙述（第 4 条对 `SKILL.md`/`README.md` 的禁令适用于**全部**项目文档）。
->    一切版本沿革、增删过程、被取代的旧规则**只记入 [版本变动.md](版本变动.md)**；
+>    一切版本沿革、增删过程、被取代的旧规则**只记入 [版本变动.md](版本变动.md)**（不存在则新建）；
 >    实测数据只记入 [实测结果汇总.md](实测结果汇总.md)。
 >    判据：**文档描述的是「现在怎么做」，不是「曾经怎么改」**。
 >
@@ -260,6 +260,7 @@ uv run python scripts/interpret_build.py                      # 汇总为《<作
 | -------------------------------- | ---------------------------------------------------------------------- |
 | **本科科研入门（主场景）** | 一句话意向 → 大方向 → 细分专业与导师 → 该领域优质综述 → 领域概貌   |
 | **选导师 / 进实验室**      | 按学部抓取导师名单与研究方向，归类后供选择                             |
+| **写联系导师邮件**         | 已有论文解读，按具体研究连接起草套磁/进组/申请邮件（可选交付）          |
 | **课程论文 / 综述作业**    | 综述优先检索 + 证据可溯源的概貌解读                                    |
 | 分析某作者全部论文               | 输入姓名/主页/ORCID，产出成果列表 + 解读报告（原有链路）               |
 | 成果列表整理                     | 产出 GB/T 7714-2015 标准著录（含 DOI、原文链接）                       |
@@ -315,6 +316,9 @@ uv run python scripts/interpret_build.py                      # 汇总为《<作
 >     不是真损坏；裸调用下载器务必 `--with pypdf`（`run_all.sh` 已带）。
 > 11. **CDP 宿主机自动点击默认关闭**：须设 `UC_HOST_CLICK=1`（宽限期提前点再加 `UC_HOST_CLICK_EARLY=1`）；
 >     且 `document.hasFocus()` 须为 true（窗口真在前台）才点——两者缺一即不点（见阶段 E / §5.2）。
+>     **[STOP] 不得用「关掉点击」代替排查**：`UC_HOST_CLICK=0` 的轮次只算诊断轮，其中的 `challenge` 失败
+>     不计入成功率、不得作为「站点不可用 / 环境受限 / 验证过不去」的依据，日志与报告须写明本轮开关状态；
+>     判定验证不可通过前，必须先真实点击一次并核对令牌/标题，未点击的样本只能记为「未尝试」。
 > 12. **stdout 契约**：`prepare_stage.py --tier/--engine` 的 stdout **只返回枚举值**，日志走 stderr；
 >     用 `$(… --tier H)` 捕获时勿混入日志行。
 
@@ -341,7 +345,7 @@ N 大方向确定（无交互：拆解用户输入 + 匹配关键词群）
   → H2 去重与相关性整理 → 最终列表 → 研究方向综述（review）
   → K 知识图谱
   → P PPT 生成（可选，整合 ppt-master）
-  → I 收尾
+  → I 收尾（可选：联系导师邮件）
 ```
 
 > [WARN] **D2 / G2 / H2 / K / P 是插入式子阶段**：编号后缀只表示它**紧邻**哪个主阶段，
@@ -370,7 +374,7 @@ N 大方向确定（无交互：拆解用户输入 + 匹配关键词群）
 | H / H2（含并行轮询） | `stages/author-interpret.md` + `subagent-driven-review/SKILL.md` |
 | K | `stages/author-graph.md` |
 | P | `stages/author-delivery.md` + `ppt-integration/SKILL.md` |
-| I | `stages/author-delivery.md` |
+| I | `stages/author-delivery.md`（`contact_email≠off` 时加 `email-integration/SKILL.md`） |
 | H 深读卡引擎 | `paper-card-integration/SKILL.md` |
 
 > **阶段 N** —— 细节见 [`stages/prelude-N.md`](stages/prelude-N.md)（进入本阶段再读，勿全量加载）。
@@ -566,7 +570,7 @@ uv run python scripts/fetch_direct.py
 
 | # | 禁止行为 | 原因 |
 |---|---|---|
-| 1 | 用 CDP `Input.dispatchMouseEvent` / `Input.*` 过验证 | 可能无效（`isTrusted` 为真但 token 仍为 0） |
+| 1 | 用 CDP `Input.dispatchMouseEvent` / `Input.*` 过验证 | 可能无效（`isTrusted` 为真但 token 仍为 0）；诊断脚本 `optional-cdp-fulltext/noinput_click_fallback.py` 不属主链路，主链路不调用，其点击结果不计入通过率 |
 | 2 | 合成**滑块 / 拼图 / 按住**手势 | 属绕过安全机制，且最易触发升级封禁 |
 | 3 | 对同一验证页**循环 / 退避式试探**（超过 2 次点击） | 单次挑战会升级为站点级封禁 |
 | 4 | 页内 JS 伪造（`element.click()`、改写 `isTrusted`、劫持回调） | 既无效又违规 |
@@ -696,6 +700,7 @@ uv run python scripts/journal_view.py --json         # 原样输出，供二次�
 ├── <作者名>_研究方向文献终表.md              # 阶段 H2①：去重 + 相关性整理后的最终列表
 ├── <作者名>_研究方向综述.md                 # 阶段 H2③：review 结果（单一文件）
 ├── <作者名>_知识图谱.md                     # 阶段 K：三图说明 + 聚类解读 + 冲突线索 + 剔除记录
+├── <作者名>_联系导师邮件.md                  # 阶段 I 可选：正文 + 逐条依据 + 批判性审阅记录（contact_email≠off）
 ├── <作者名>_汇报PPT_<画布>_<日期>/           # 阶段 P：PPT 项目（`make_ppt=yes` 时；见下）
 │   └── exports/<项目名>_<时间戳>.pptx        #   **最终 PPTX 交付物**（＋ validation/*.report.json）
 ├── .work_cdp/                             # 中间数据 + logs/ 日志
@@ -782,7 +787,7 @@ uv run python scripts/journal_view.py --json         # 原样输出，供二次�
 - [ ] [STOP] **脚本重构/增删已同步项目文档（第 9 条）**：SKILL 路由/阶段文件、`docs/开发项目说明.md`、`docs/项目交接说明.md`、受影响 schema/模板/子流程规范均已更新
 - [ ] [STOP] **脚本零硬编码**：作者姓名/ORCID/单位/署名词/阶段/待测 DOI 均运行时传入
 - [ ] **命令符合「命令编写纪律」**：ASCII 内联、PS5.1 兼容、`.ps1` UTF-8 BOM、读文件 `-Encoding UTF8`、列目录限深、stderr 先落盘
-- [ ] **专项自检通过**（按改动模块选跑）：`prepare_stage.py --audit`、`nature_bridge.py --self-test`、`optional_layers.py --self-test`、`opendataloader_extract.py --self-test`、`knowledge_graph.py --self-test`、`selftest_keyword_terms.py`、`selftest_vosviewer_pipeline.py`、`selftest_fallback_wiring.py` 等
+- [ ] **专项自检通过**（按改动模块选跑）：`prepare_stage.py --audit`、`nature_bridge.py --self-test`、`optional_layers.py --self-test`、`opendataloader_extract.py --self-test`、`knowledge_graph.py --self-test`、`selftest_keyword_terms.py`、`selftest_vosviewer_pipeline.py`、`selftest_translation_build.py`、`selftest_fallback_wiring.py` 等
 - [ ] **`selftest_pipeline.py --offline` 全绿**（纯逻辑改动）；涉网络/CDP 改动另做可控专项验证（未获批准不发起大量请求）
 - [ ] **`check_doc_refs.py` 默认门通过**；涉打包再跑 `pack_release.py --self-test`
 
@@ -831,4 +836,5 @@ uv run python scripts/journal_view.py --json         # 原样输出，供二次�
 - [ ] K（若 `make_graphs=yes`）：三图产出；VOSviewer **空网/仅孤立节点时不宣称形成词群**，如实申报
 - [ ] P（若 `make_ppt=yes`）：`design_spec.md` Page Count 与实际页数一致；`spec_lock.md` page_rhythm 无缺号；SVG 质检 0 error；**未伪造 ppt-master 确认回执**
 - [ ] D2/G2/H2 只走元数据 API（OpenAlex），P 全程离线，未新增 HTTP 直连抓取
+- [ ] I（若 `contact_email≠off`）：邮件按 `email-integration/SKILL.md` 五步生成；**论文解读只用于定位，邮件里提到的论文发送者本人读过**；导师邮箱/职称来自官网，学生经历无编造；产物含逐条依据 + 审阅记录 + 待补清单
 - [ ] **日志留存** `.work_cdp/logs/`；交付清单完整，限制如实注明

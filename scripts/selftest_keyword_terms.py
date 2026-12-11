@@ -74,7 +74,11 @@ class KeywordTermsTests(unittest.TestCase):
             edges=list(csv.reader((Path(folder)/'vosviewer_network.txt').read_text(encoding='utf-8').splitlines(),delimiter='\t'))
             self.assertEqual(meta['terms'],2);self.assertEqual(meta['links'],1)
             self.assertEqual(edges[0][2],'2')
-            self.assertEqual(rows[0][2],'weight<Occurrences>')
+            # VOSviewer map 文件必须含 x/y 定位列（缺列会在导入时报 x/y 列错误）
+            self.assertEqual(rows[0][:4],['id','label','x','y'])
+            self.assertTrue(all(len(r)==7 for r in rows))
+            for r in rows[1:]:
+                float(r[2]);float(r[3])
             self.assertEqual({r[1] for r in rows[1:]},{'machine learning','mass spectrometry'})
             self.assertTrue(all(len(r)==3 for r in edges))
             self.assertTrue(all(int(r[0])<int(r[1]) for r in edges))

@@ -1,6 +1,6 @@
 ---
 name: paper-interpretation-writing
-description: Write Chinese-language paper interpretations (论文解读) at three selectable tiers of detail — L1 精简 (abstract, main achievements and outlook only; key loci and headline numbers; table-ready), L2 详细 (more data and a limited account of the experimental process), L3 完整 (full narrative for reviews and representative-work write-ups). Use when writing a Chinese overview of a research paper, filling an interpretation card, building a literature table, or drafting a review's per-paper summary, or when fusing several source registers into one interpretation. Supplies the tier content contract, a slot-by-slot sentence library, verb-strength grading, an anti-pattern list, and a deterministic validator that enforces tier budgets, flags invented numbers, empty filler, and speculation leaked into conclusions.
+description: Write Chinese-language paper interpretations (论文解读) at three selectable tiers of detail — L1 精简 (abstract, main achievements and outlook only; key loci and headline numbers; table-ready), L2 详细 (more data and a limited account of the experimental process), L3 完整 (full narrative for reviews and representative-work write-ups). Use when writing a Chinese overview of a research paper, filling an interpretation card, building a literature table, or drafting a review's per-paper summary, or when fusing several source registers into one interpretation. Supplies the tier content contract, a slot-by-slot sentence library, verb-strength grading, an anti-pattern list, the prose rules that keep contrast pairs, defensive sentences and unexplained numbers out of the text, an evidence-status requirement per claim, and a deterministic validator that enforces tier budgets, flags invented numbers, empty filler, and speculation leaked into conclusions.
 license: MIT
 compatibility: Python 3.12+ with the standard library only. The bundled validator is deterministic and local-only — it reads text files and makes no network, model, or external-service calls.
 metadata:
@@ -137,6 +137,39 @@ assets/interpretation_unit.template.json，再分别渲染 L1 供表格使用。
 
 完整检查表见 `references/checklist.md`。
 
+## 句子层与证据
+
+档位与语气决定「写多深、说多满」，这一节决定「句子怎么落地」。五条都属硬约束。
+
+**1. 对举**。两组结果并排各说一句，读者要自己算差值，容易只看结论不看条件。判断只问一句：
+这两句是不是在分说两种情形、两个场合或两种做法；是，就把整段要说的那一件事想清楚，从头重写。
+改法：选一组当主干，另一组当基线，差值写进句子。定义、公式、表格除外。
+
+> ✗ 「加入判别器后 scRMSD 为 0.96 Å，不加时为 5.45 Å。」
+> ✓ 「判别器把同一副骨架的 scRMSD 从 5.45 Å 压到 0.96 Å，而两副骨架本身只差 1.39 Å，
+> 可见差距来自几何缺陷。」
+
+**2. 防御句**。每一处否定与限定，都要指得出读者会从哪里得到被否定的想法。指不出就整句删，
+不改写、不缩短、不挪进括号、也不换成「别把……当成……」。「需要说明的是」「当然，也可能……」
+十有八九是这类。真实局限要留，写成「覆盖了什么、推到范围外偏向哪边」，篇幅不超过它所限制的结论。
+
+> ✗ 「需要说明的是，本卡只依据摘要。」
+> ✓ 「结论建立在摘要与图 1 上，正文的方法细节没有核；因此「成功率 42%」这个数只能当上限看。」
+
+**3. 数字之后要解释**。只把数字念一遍算复述，要写清它是怎么来的、说明了什么。
+量化字段与表格照录，改的是叙述句。
+
+> ✗ 「成功率 42%（16/38）。」
+> ✓ 「16/38 是在 <过滤条件> 之后统计的，过滤本身贡献了多少没有单独测。」
+
+**4. 证据状态**。每条结论与数字标一次状态：论文直接支持（Verified）、只能推断（Unverified）、
+与其他文献冲突（Contradictory）。作者的展望写成展望，不升级成结论。两篇说法相左时把冲突
+并列写出来，不合成一句；合成一句，读者会以为领域里已有定论。
+
+**5. 结论带理由**。不显然是读者预料不到、或会预料相反；承重是后面的推理靠它成立。
+这两种结论在同一段给机制、数值例子或极端情形。读者不熟的术语在第一次出现处用一句话解释，
+不留到附录。
+
 ## 工作流（四步，任何档位都走这四步）
 
 1. **抽事实表** —— 按 `assets/interpretation_unit.template.json` 抽一次。
@@ -146,7 +179,8 @@ assets/interpretation_unit.template.json，再分别渲染 L1 供表格使用。
 3. **写** —— 按 `references/tier-specs.md` 的该档句式与禁写项落笔。
    同类事实在别档已有措辞时，**沿用同一措辞**，以保证档间一致。
 4. **自检** —— 跑校验器（下节），再人工核对两条机器查不到的：动词强度是否与原文对齐、
-   机制描述是否忠实于原文。
+   机制描述是否忠实于原文；最后按「句子层与证据」五条与 `references/checklist.md` 的
+   ☐1–☐7 逐条过一遍。
 
 ## 数据契约：解读单元（interpretation unit）
 
@@ -180,6 +214,9 @@ python scripts/check_interpretation.py 解读.md --tier L3 --json --strict
 
 **校验器查不到的两件事**：动词强度是否与原文对齐、机制描述是否忠实于原文。
 报告的 `notice` 字段如实写着这一点，一次 clean run 不等于解读正确。
+
+句子层的三条（对举、防御句、证据状态）也不在机器检查范围内，
+按「句子层与证据」逐条人工过：拿不准的句子，先问它在分说几种情形、否定的想法从哪来。
 
 ## 接入 本流程 阶段 H
 

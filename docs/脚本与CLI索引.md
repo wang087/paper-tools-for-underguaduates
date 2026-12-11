@@ -175,6 +175,7 @@
 
 ```bash
 uv run python scripts/prepare_stage.py --set output_format=markdown --set translate=no --set make_ppt=no
+uv run python scripts/prepare_stage.py --set contact_email=off   # off|zh|en|both：阶段 I 可选邮件
 uv run python scripts/prepare_stage.py --answers <answers.json>
 uv run python scripts/prepare_stage.py --show
 uv run python scripts/prepare_stage.py --check H

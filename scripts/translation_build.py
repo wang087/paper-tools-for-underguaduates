@@ -114,6 +114,36 @@ def esc(s) -> str:
     return _h.escape(str(s or ""))
 
 
+def _as_dict(value) -> dict:
+    return value if isinstance(value, dict) else {}
+
+
+def _as_list(value) -> list:
+    return value if isinstance(value, list) else []
+
+
+def _safe_level(value, default: int = 2) -> int:
+    """标题级别只在 2–4 之间有效；非法值回落到默认，别让整篇构建失败。"""
+    try:
+        level = int(value)
+    except (TypeError, ValueError):
+        return default
+    return level if 2 <= level <= 4 else default
+
+
+def _safe_mime(value) -> str:
+    """data: URL 的 MIME 只允许 image/* 的安全字符，避免拼进属性造成注入。"""
+    mime = str(value or "").strip().lower()
+    if mime.startswith("image/") and all(c.isalnum() or c in "/.+-" for c in mime):
+        return mime
+    return "image/jpeg"
+
+
+def _usable_figure(fig) -> bool:
+    """能内联的最小条件：dict 且 base64 非空。"""
+    return isinstance(fig, dict) and bool(str(fig.get("b64") or "").strip())
+
+
 def _run(log) -> int:
     content = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
     figs_path = pathlib.Path(sys.argv[2])
@@ -121,14 +151,37 @@ def _run(log) -> int:
     out = pathlib.Path(sys.argv[3])
     log.info(f"构建中译 HTML: {sys.argv[1]} + {figs_path.name} → {out}")
 
+    # 顶层结构校验：宁可明确报错，也不要抛半截 Traceback
+    if not isinstance(content, dict):
+        msg = (f"[ERROR] 内容 JSON 顶层必须是对象，当前是 {type(content).__name__}；"
+               f"期望 {{meta, abstract_zh, sections, refs_note}}")
+        print(msg)
+        log.error(msg)
+        return 2
+    if figs is not None and not isinstance(figs, list):
+        msg = f"[WARN] 图形 JSON 顶层应为数组，当前是 {type(figs).__name__}；本次按 0 张图处理。"
+        print(msg)
+        log.warn(msg)
+        figs = []
+
     # ref/label → 图；同时支持 "#N" 与 "p<页码>" 定位
     fmap = {}
+    skipped_figs = 0
     for i, f in enumerate(figs):
-        for k in (f.get("label"), f.get("ref"), f"#{i + 1}", f"p{f.get('page')}"):
+        if not _usable_figure(f):
+            skipped_figs += 1
+            continue
+        for k in (f.get("label"), f.get("ref"), f"#{i + 1}"):
             if k:
                 fmap.setdefault(str(k), f)
+        if f.get("page") is not None:
+            fmap.setdefault(f"p{f.get('page')}", f)
+    if skipped_figs:
+        msg = f"[WARN] {skipped_figs} 张图形缺少 base64 数据，已跳过（其余正常内联）。"
+        print(msg)
+        log.warn(msg)
 
-    m = content.get("meta", {}) or {}
+    m = _as_dict(content.get("meta"))
     L = ["<!DOCTYPE html><html lang='zh-CN'><head><meta charset='UTF-8'>",
          f"<title>中文翻译 · {esc(m.get('title_en'))}</title>",
          f"<style>{CSS}</style></head><body>",
@@ -150,11 +203,24 @@ def _run(log) -> int:
         L.append(f"<p class='abstract'><b>摘要（译）：</b>{esc(content['abstract_zh'])}</p>")
 
     nfig = 0
-    for sec in content.get("sections", []) or []:
-        lv = int(sec.get("level", 2))
+    nbad = 0
+    sections_raw = content.get("sections")
+    if sections_raw is not None and not isinstance(sections_raw, list):
+        msg = f"[WARN] sections 应为数组，当前是 {type(sections_raw).__name__}；按空章节处理。"
+        print(msg)
+        log.warn(msg)
+    usable_figs = max(0, len(figs) - skipped_figs)
+    for sec in _as_list(sections_raw):
+        if not isinstance(sec, dict):
+            nbad += 1
+            continue
+        lv = _safe_level(sec.get("level", 2))
         if sec.get("title"):
             L.append(f"<h{lv}>{esc(sec['title'])}</h{lv}>")
-        for b in sec.get("blocks", []) or []:
+        for b in _as_list(sec.get("blocks")):
+            if not isinstance(b, dict):
+                nbad += 1
+                continue
             t = b.get("t", "p")
             if t == "h3":
                 L.append(f"<h3>{esc(b.get('v'))}</h3>")
@@ -164,10 +230,11 @@ def _run(log) -> int:
                 ref = str(b.get("ref") or "")
                 f = fmap.get(ref)
                 cap = b.get("v") or (f or {}).get("caption") or ""
-                if f:
+                if _usable_figure(f):
                     nfig += 1
                     L.append("<div class='figbox'>")
-                    L.append(f"<img src='data:{f.get('mime', 'image/jpeg')};base64,{f['b64']}'>")
+                    L.append(f"<img src='data:{_safe_mime(f.get('mime'))};base64,"
+                             f"{esc(f.get('b64'))}'>")
                     L.append(f"<div class='figcap'><b>{esc(ref)}</b> {esc(cap)}</div></div>")
                 else:
                     # 未抽取到图像的图（Extended Data / 补充图 / 未纳入的主图），
@@ -182,15 +249,19 @@ def _run(log) -> int:
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(L), encoding="utf-8")
     size_kb = out.stat().st_size // 1024
-    nsec = len(content.get("sections", []) or [])
-    log.ok(f"[OK] {out.name}（{size_kb} KB）| 嵌入图 {nfig}/{len(figs)} | 章节 {nsec}")
+    nsec = len(_as_list(content.get("sections")))
+    log.ok(f"[OK] {out.name}（{size_kb} KB）| 嵌入图 {nfig}/{usable_figs} | 章节 {nsec}")
     _journal("F", "translation.html", out=str(out), size_kb=size_kb,
-             figures_used=nfig, figures_total=len(figs), sections=nsec)
-    print(f"[OK] {out.name}（{size_kb} KB）| 嵌入图 {nfig}/{len(figs)} "
+             figures_used=nfig, figures_total=usable_figs, sections=nsec)
+    print(f"[OK] {out.name}（{size_kb} KB）| 嵌入图 {nfig}/{usable_figs} "
           f"| 章节 {nsec}")
-    if figs and nfig == 0:
-        log.warn("有图形素材但一张都没匹配上（fig ref 与图形 JSON 的 label/ref 不一致？）")
-        print("[WARN] 有图形素材但一张都没匹配上——检查 blocks 里 fig 的 ref 是否与图形 JSON 的 "
+    if nbad:
+        msg = f"[WARN] 跳过 {nbad} 个结构异常的 section/block（非对象），其余内容照常输出。"
+        print(msg)
+        log.warn(msg)
+    if usable_figs and nfig == 0:
+        log.warn("有可用图形素材但一张都没匹配上（fig ref 与图形 JSON 的 label/ref 不一致？）")
+        print("[WARN] 有可用图形素材但一张都没匹配上——检查 blocks 里 fig 的 ref 是否与图形 JSON 的 "
               "label/ref 一致（或先用 #1 / p3 这类定位）。")
     return 0
 
@@ -203,6 +274,21 @@ def main() -> int:
     log = _get_log("translation_build", console=False)
     try:
         return _run(log)
+    except FileNotFoundError as exc:
+        msg = f"[ERROR] 输入文件不存在：{exc.filename}"
+        print(msg)
+        log.error(msg)
+        return 2
+    except json.JSONDecodeError as exc:
+        msg = f"[ERROR] JSON 解析失败：{exc.msg}（第 {exc.lineno} 行第 {exc.colno} 列）"
+        print(msg)
+        log.error(msg)
+        return 2
+    except Exception as exc:           # 兜底：任何异常都给出可读原因，不抛半截栈
+        msg = f"[ERROR] {type(exc).__name__}: {exc}"
+        print(msg)
+        log.error(msg)
+        return 2
     finally:
         log.close()
 

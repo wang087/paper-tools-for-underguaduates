@@ -69,4 +69,18 @@ uv run python scripts/ppt_brief.py --check-svg <project>/svg_output
   > 一份「全部行写未产出、却仍 exit 0」的答非所问交付物。现在两条链路的产物同处**一个日期根**
   > （入门 `outputs/…`、作者 `<作者名>/…`），索引写在该日期根下，一份覆盖两条链路；
   > 只跑了一条就只出那一条；两条都没产物则 `exit 2` 并说明该跑什么。
+
+**可选交付：联系导师邮件（`contact_email≠off`）**
+
+> 执行手册：`email-integration/SKILL.md`（**必读**：五步 + 强制批判性审阅 + 质量门）
+
+- 读 `.work_cdp/prepare_plan.json` 的 `contact_email`：`off` / 缺键 → 跳过，
+  并在交付说明里写「阶段 0 未确认」；**不要为补邮件重写计划**。
+- 硬前置：`<作者名>_论文解读.md`。缺则**不起草** —— 不得拿官网方向凑一封空话邮件。
+- 产物：`<作者名>_联系导师邮件.md`（中文/英文正文 + 逐条依据 + 批判性审阅记录 +
+  待补清单 + 发送前检查）。
+- **零网络、零新脚本**；导师邮箱/职称以官网或阶段 S 名单为准，**不猜**；
+  学生课程/项目/技能只由用户提供，agent 不得编造。
+- 若 `make_delivery_index.py` 的索引未收录本文件，主 agent 在补充段加一行，
+  注明 `contact_email` 取值。
 - `report_artifacts` 申报交付物。

@@ -225,6 +225,10 @@ uv run python "${SDIR}/unpaywall_check.py" 2>&1 | tail -10
 #    [STOP] §5.1 第二层：不得自编脚本从 HTTP 直链获取**原文全文**（含 OA 文章）；
 #       第一层（摘要/元数据/白名单开源库）已在 4.8 走直连，不得混用
 #    [WARN] --manual-wait 必须 > 0，否则 CAPTCHA 弹窗链完全不触发
+#    [STOP] 点击开关：本脚本**不代设** UC_HOST_CLICK。以默认值运行时宿主机点击是关闭的，
+#       此时出现的 challenge 失败**不代表站点不可用**，不得计入成功率、不得据此下结论。
+#       要实跑或评估验证通过率，请显式 `export UC_HOST_CLICK=1`（并带
+#       opencv-python / numpy / Pillow）；确实以关闭状态跑诊断轮时，日志与报告必须写明。
 if cdp_on; then
   echo "[6/7] 全文抓取（${N_INST} 实例并行，全部经 CDP）..."
 uv run --with websocket-client --with pypdf python "${CDP_MOD}/download_all_fulltexts.py" \

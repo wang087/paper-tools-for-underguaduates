@@ -108,12 +108,15 @@ def _run(log) -> int:
         print("渲染失败:", tail)
         return 1
 
-    # 校验：页数 + CJK 嵌入
+    # 校验：页数 + 中文字体是否真的可用
+    #   旧规则「首页 CJK < 50 就判字体未嵌入」对**短文档**是误报：
+    #   摘要页/单页说明本来就没有 50 个汉字。只要 pypdf 能抽出中文，
+    #   就说明字体已嵌入（未嵌入时只会抽出空串或替换符）。
     try:
         from pypdf import PdfReader
         rd = PdfReader(str(pdf))
         pages = len(rd.pages)
-        txt = rd.pages[0].extract_text() or ""
+        txt = "\n".join((p.extract_text() or "") for p in rd.pages)
         cjk = sum(1 for c in txt if "\u4e00" <= c <= "\u9fff")
     except Exception as e:
         log.error(f"校验读取失败: {str(e)[:120]}")
@@ -121,15 +124,24 @@ def _run(log) -> int:
         print("校验读取失败:", str(e)[:120])
         return 2
 
+    try:
+        html_cjk = sum(1 for c in html.read_text(encoding="utf-8", errors="replace")
+                       if "\u4e00" <= c <= "\u9fff")
+    except OSError:
+        html_cjk = 0
+
     size_kb = pdf.stat().st_size // 1024
-    log.ok(f"OK pages={pages} size={size_kb}KB cjk_first_page={cjk}")
-    _journal("F", "render.pdf", html=str(html), pdf=str(pdf),
-             pages=pages, size_kb=size_kb, cjk_first_page=cjk)
-    print(f"OK pages={pages} size={size_kb}KB cjk_first_page={cjk}")
-    if cjk < 50:
-        log.warn("首页中文字符过少，可能字体未嵌入")
-        print("[WARN] 首页中文字符过少，可能字体未嵌入")
+    log.ok(f"OK pages={pages} size={size_kb}KB cjk={cjk} html_cjk={html_cjk}")
+    _journal("F", "render.pdf", html=str(html), pdf=str(pdf), pages=pages,
+             size_kb=size_kb, cjk=cjk, html_cjk=html_cjk)
+    print(f"OK pages={pages} size={size_kb}KB cjk={cjk} html_cjk={html_cjk}")
+    if cjk == 0:
+        log.warn("PDF 未抽出任何中文，可能字体未嵌入")
+        print("[WARN] PDF 未抽出任何中文，可能字体未嵌入")
         return 2
+    if html_cjk >= 50 and cjk < html_cjk * 0.3:
+        log.warn(f"抽出中文明显少于 HTML（{cjk}/{html_cjk}），可能分页或字体异常")
+        print(f"[WARN] 抽出中文明显少于 HTML（{cjk}/{html_cjk}），请抽查首页")
     return 0
 
 

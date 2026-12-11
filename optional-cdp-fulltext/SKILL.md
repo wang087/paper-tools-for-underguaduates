@@ -42,6 +42,21 @@ uv run --with websocket-client --with pypdf --with opencv-python --with numpy --
   未设置时 `_run_host_solver()` 直接返回 False，日志里不会出现「宿主机点击 solver」（静默 0 次点击）；
   且目标页必须 `visibility=visible && hasFocus()==true`，否则按 §5.2 拒点（置前轮询最多 2.5s）。
   `reviews_fulltext.py --cdp` 已默认导出这两个开关（`UC_NO_HOST_CLICK=1` 可禁用）。
+- **[STOP] 特别提醒：不得用"关掉点击"代替排查。** 跑批、压测、排查问题时，
+  禁止为了让流程"先跑通"把 `UC_HOST_CLICK` 置 0，再把结果当成站点或环境的结论。
+  - `UC_HOST_CLICK=0` 的轮次只算**诊断轮**：其中的 `challenge` 失败**不计入成功率**，
+    也不得据此判断"站点不可用 / 环境受限 / 验证过不去"。
+  - 每一轮日志与报告都必须写明本轮点击开关状态；未写明的结果不得引用。
+  - 判定"验证无法通过"之前，**必须先真实执行一次点击**（宿主机或 CDP 路径）并核对令牌/标题；
+    未点击过的样本只能记为"未尝试"，不能记为"失败"。
+  - 控件"看起来没渲染"不是结论：先定位 Turnstile iframe 的框、按控件相对坐标点一次，
+    再用令牌复核；不得仅凭 iframe 内部 DOM 为空、或页面里查不到 iframe 就判定无法点击。
+- **诊断脚本 `noinput_click_fallback.py`（不入主链路）**：无交互桌面
+  （`GetForegroundWindow()=0` / `SendInput err=5` / BitBlt 全黑）时，
+  用 CDP `Input.dispatchMouseEvent` 点 Turnstile 复选框做**诊断**。
+  主链路任何脚本都不调用它；§5.2 红线不变（主链路仍不用 CDP `Input.*` 过验证），
+  它的点击结果**不计入验证通过率**，也不得据此判断站点可用性。
+  用法与能力边界见 `noinput_click_fallback_README.md`。
 - **宿主机点击依赖**：`cf_host_solver.py` 需 `opencv-python`/`numpy`/`Pillow`（上方命令已带）；
   缺依赖即使开关打开也会 `ModuleNotFoundError`。
 - 逐站点熔断（`SiteGuard`）与跨轮节流（`fetch_pacing`）都在核心模块里，

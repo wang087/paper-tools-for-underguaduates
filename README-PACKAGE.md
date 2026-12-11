@@ -13,7 +13,7 @@
 | 依赖 ② | `vendor/nature-paper-card/`（**只并入了这一个** nature 技能，Apache-2.0，**已并入本流程，非外部依赖**）。阶段 H 的 `paper-card` 引擎用它产出 16 节深读卡；`nature_bridge.py` **优先**用这份随包副本 |
 | 依赖 ③ | `skills/paper-lookup/`（阶段 R 取数层）与 `skills/paper-interpretation-writing/`（内容级校验器 `check_interpretation.py` —— 「数字回查原文」的唯一实现） |
 | 未包含 | `ppt-master/projects/`（用户项目数据）、`.git/`（版本库）、`docs/assets/`（上游其余技能与官网素材）—— 属开发/用户数据或纯示例素材，不应随包分发 |
-| 内容 | 其余文件与源目录**逐字节一致**（相对路径，无需重写）；可用 `PACKAGE_MANIFEST.json` 的 sha256 核验 |
+| 内容 | 其余文件与源目录**逐字节一致**（相对路径，无需重写）；本包**不再随附** `PACKAGE_MANIFEST.json`（逐文件 sha256 清单已移除） |
 
 ## 快速开始
 
@@ -61,18 +61,9 @@ uv run python scripts/prepare_stage.py --check-all
 ## 核验这份包
 
 ```bash
-# 1) 逐文件核对 sha256
-uv run python - <<'PY'
-import json, pathlib, hashlib
-m = json.loads(pathlib.Path('PACKAGE_MANIFEST.json').read_text(encoding='utf-8'))
-bad = []
-for f in m['files']:
-    p = pathlib.Path(f['path'])
-    if not p.exists() or hashlib.sha256(p.read_bytes()).hexdigest() != f['sha256']:
-        bad.append(f['path'])
-print('全部一致' if not bad else f'{len(bad)} 个文件不一致: {bad[:5]}')
-PY
-
-# 2) 跑自检（能跑通 = 依赖齐全）
+# 跑自检（能跑通 = 依赖齐全）
 uv run python scripts/selftest_pipeline.py --offline
 ```
+
+> 本包不随附 `PACKAGE_MANIFEST.json`，因此没有逐文件 sha256 核验这一步；
+> 需要清单时在源目录重跑 `scripts/pack_release.py` 重新生成。

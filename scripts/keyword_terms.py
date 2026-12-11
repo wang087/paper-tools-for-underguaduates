@@ -9,6 +9,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import math
 import re
 import unicodedata
 from collections import Counter, defaultdict
@@ -33,6 +34,11 @@ SENTENCE = re.compile(r'研究了|表明了|结果表明|结果显示|我们|本
                       r'\b(?:we|our|this study|these results|was used|were used|showed that)\b', re.I)
 KW_HEADER = re.compile(r'(?im)(?:^|\n)[ \t]*(?:key[ \t-]*words?|关键词|关键字)[ \t]*[:：]?[ \t]*')
 KW_SECTION = re.compile(r'(?i)\b(?:introduction|abstract|background|materials and methods|results|discussion|references|acknowledg\w*)\b|引言|参考文献|正文')
+# 出版社页面导航/字段名会被 HTML→文本一起带进来，不能当作者关键词
+KW_CHROME = {'sections', 'figures', 'tables', 'references', 'citations', 'metrics',
+             'share', 'cite', 'export', 'citation', 'abstract', 'introduction',
+             'keywords', 'full text', 'pdf', 'article'}
+KW_CLASSIFICATION = re.compile(r'(?i)^(?:primary|secondary)\s*:')
 
 
 def normalize(value):
@@ -124,33 +130,50 @@ def parse_author_keywords(text):
 
     Semicolons/commas separate terms; slashes and hyphens inside scientific
     nomenclature (CRISPR/Cas9, IL-6, RNA-seq) are preserved.
+
+    行处理规则（关键）：**逐行独立拆词，绝不跨行拼接**。
+      · 多数出版商把关键词写成「每行一个」（PNAS/ACS/Elsevier/Springer 等），
+        跨行拼接会把三个关键词糊成一个长短语；
+      · 同一行内再用分隔符（`;` `,` `|` `、`）切开；
+      · 空行、正文句子、编号小节标题视为列表结束。
+      旧实现要求"上一行以分隔符结尾才续接"，于是**首行为空**时整段被丢弃，
+      多行关键词表全军覆没（只剩同行的 MDPI 能解析出来）。
     """
     text = str(text or '').replace('\r\n', '\n').replace('\r', '\n')
     result = []
     for mark in KW_HEADER.finditer(text):
-        segment = text[mark.end():mark.end()+1000]
+        segment = text[mark.end():mark.end()+1000].lstrip(' \t\r\n')
         stop = KW_SECTION.search(segment)
         if stop:
             segment = segment[:stop.start()]
-        segment = segment.split('\n\n', 1)[0]
-        # A line break ends a keyword list unless the preceding line explicitly
-        # ends with a separator (wrapped lists). Never swallow a prose paragraph.
-        lines = segment.splitlines()
-        kept_lines = []
-        for line in lines:
-            if kept_lines and not kept_lines[-1].rstrip().endswith((';', '；', ',', '，')):
-                break
-            kept_lines.append(line)
-        segment = ' '.join(kept_lines)
-        for item in re.split(r'[;；,，、|•·]+', segment):
-            item = normalize(item).strip(' .。')
-            if not item:
+        lines = []
+        for raw in segment.splitlines():
+            line = raw.strip()
+            if not line:
+                if lines:
+                    break
                 continue
-            if term_problem(item, explicit=True):
+            has_sep = bool(re.search(r'[;；,，、|•·]', line))
+            # 正文段落：长句、句末标点、编号标题——出现即结束关键词表
+            if not has_sep and (len(line.split()) > 12
+                                or line.endswith(('。', '.'))
+                                or re.match(r'^\d+[.、)]\s', line)):
                 break
-            if len(item.split()) > 10:
-                break
-            result.append(item)
+            lines.append(line)
+        for line in lines:
+            for item in re.split(r'[;；,，、|•·]+', line):
+                item = normalize(item).strip(' .。')
+                if not item:
+                    continue
+                # 页面导航词/字段名、学科分类码不是关键词
+                if item.lower() in KW_CHROME or KW_CLASSIFICATION.match(item):
+                    continue
+                # 单条不合规只跳过该条，不牵连整张表
+                if term_problem(item, explicit=True):
+                    continue
+                if len(item.split()) > 10:
+                    continue
+                result.append(item)
         if result:
             break
     return list(dict.fromkeys(result))[:20]
@@ -318,6 +341,32 @@ def collect_documents(documents, families=None):
                       'terms':len(terms),'rejected':len(audit)}}
 
 
+def _vosviewer_label(text) -> str:
+    """VOSviewer 的 label 列：压平空白；含逗号/分号/引号时按官方要求加双引号。"""
+    s = ' '.join(str(text or '').split())
+    if any(ch in s for ch in ',;"'):
+        s = '"' + s.replace('"', '""') + '"'
+    return s
+
+
+def _initial_coordinates(ids):
+    """确定性初始坐标（圆周均匀分布）。
+
+    VOSviewer 的 map 文件**必须**含 x/y 两列：只给 id/label/weight 会在导入时
+    报「x/y 列」错误。这里给一组确定的初值用于过格式校验；VOSviewer 导入网络后
+    会按链接关系重算布局，坐标本身不承载分析结论。
+    """
+    n = len(ids)
+    if n == 0:
+        return {}
+    if n == 1:
+        return {ids[0]: (0.0, 0.0)}
+    radius = max(1.0, 0.6 * n / (2 * math.pi))
+    return {tid: (radius * math.cos(2 * math.pi * i / n),
+                  radius * math.sin(2 * math.pi * i / n))
+            for i, tid in enumerate(ids)}
+
+
 def export_vosviewer(result, outdir, *, min_occurrences=1, max_terms=500):
     """Binary document-level co-occurrence, full counting, deterministic IDs.
 
@@ -345,8 +394,17 @@ def export_vosviewer(result, outdir, *, min_occurrences=1, max_terms=500):
     by_term={t['term']:t for t in selected}
     map_file=folder/'vosviewer_map.txt'
     network_file=folder/'vosviewer_network.txt'
-    save_tsv(map_file,[['id','label','weight<Occurrences>','weight<Links>','weight<Total link strength>']]+[
-        [ids[t],t,by_term[t]['document_frequency'],links[ids[t]],strengths[ids[t]]] for t in sorted(ids,key=ids.get)])
+    order=sorted(ids.values())
+    by_id={v:k for k,v in ids.items()}
+    coords=_initial_coordinates(order)
+    map_rows=[['id','label','x','y','weight<Occurrences>','weight<Links>',
+               'weight<Total link strength>']]
+    for tid in order:
+        term=by_id[tid]
+        x,y=coords[tid]
+        map_rows.append([tid,_vosviewer_label(term),f'{x:.6f}',f'{y:.6f}',
+                         by_term[term]['document_frequency'],links[tid],strengths[tid]])
+    save_tsv(map_file,map_rows)
     save_tsv(network_file,[[a,b,w] for (a,b),w in sorted(edges.items())])
     # Applied aliases only; exclusion audit is deliberately separate to avoid
     # accidentally turning unrelated terms into semantic equivalences.
@@ -361,9 +419,16 @@ def export_vosviewer(result, outdir, *, min_occurrences=1, max_terms=500):
               'min_occurrences':min_occurrences,'max_terms':max_terms,'documents':len(result['documents']),
               'terms':len(ids),'links':len(edges),'isolates':sum(not links[i] for i in ids.values()),
               'clustering':'not computed; choose VOSviewer layout/clustering after import',
+              'map_columns':['id','label','x','y','weight<Occurrences>','weight<Links>',
+                             'weight<Total link strength>'],
+              'coordinates':'deterministic circle; layout is recomputed by VOSviewer on import',
               'empty_network':not bool(edges),'files':[map_file.name,network_file.name,'vosviewer_thesaurus.txt','keyword_evidence.json']}
     (folder/'export_metadata.json').write_text(json.dumps(metadata,ensure_ascii=False,indent=2),encoding='utf-8')
     guidance = ['# VOSviewer 导入与统计口径','','在 VOSviewer 选择创建基于网络数据的图，读取 vosviewer_map.txt 与 vosviewer_network.txt。',
+                'map 文件列为 id / label / x / y / weight<...>；x、y 是**必需的定位列**，'
+                '缺列时 VOSviewer 会报 x/y 列错误。这里的 x、y 是确定性圆周初值，'
+                '导入后 VOSviewer 会按链接关系重算布局，坐标不承载分析结论。'
+                '（旧版本导出的 map 不含 x/y，需重跑一次导出才会补齐。）',
                 '词项采用每文献二值计数：同篇出现多次只计1；边权为共同出现的文献数。未计算或伪造聚类编号。',
                 f'文献{metadata["documents"]}篇；过阈值词{metadata["terms"]}个；共现边{metadata["links"]}条。',
                 f'最低文献出现次数={min_occurrences}；最多词={max_terms}。空网络={metadata["empty_network"]}。',

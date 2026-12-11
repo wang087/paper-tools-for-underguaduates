@@ -97,7 +97,7 @@ outputs/
 
 当用户**已锁定某位导师**、想深挖其成果时，从**阶段 0** 接上原有链路：
 
-**「准备阶段确认 → 论文数据采集 → 题录核实 → 同名消歧 → 反向查找参考文献形成综述网络 → 全文获取 → 中文翻译 PDF → 论文列表 → 代表性文献参考文献 → 深度解读 → 研究方向综述 → 知识图谱 → 可选 PPT」**
+**「准备阶段确认 → 论文数据采集 → 题录核实 → 同名消歧 → 反向查找参考文献形成综述网络 → 全文获取 → 中文翻译 PDF → 论文列表 → 代表性文献参考文献 → 深度解读 → 研究方向综述 → 知识图谱 → 可选 PPT → 可选联系导师邮件」**
 
 > **关于本文档中的作者姓名 / ORCID / DOI（必读）**
 >
@@ -427,7 +427,8 @@ uv run python scripts/agent_poll.py --stage H
 uv run python scripts/prepare_stage.py \
     --set output_format=markdown --set translate=no --set reverse_refs=yes \
     --set make_ppt=no --set refs_bibliography=yes --set curate_review=yes \
-    --set interpret_tier=L2 --set review_interpret_tier=L3     # 解读档位
+    --set interpret_tier=L2 --set review_interpret_tier=L3 \
+    --set contact_email=off        # 联系导师邮件：off|zh|en|both（默认 off）
 uv run python scripts/prepare_stage.py --check-all      # 看每阶段 run/skip + 两处档位
 uv run python scripts/prepare_stage.py --audit          # 门控完备性自检
 #   档位查询（stdout 只有 L1|L2|L3，便于 T=$(…) 捕获）：
@@ -764,7 +765,7 @@ L3 只关后台服务，**不改 `navigator`/`screen` 等页面指纹**，通常
 
 | # | 禁止行为 | 原因 |
 |---|---|---|
-| 1 | 用 CDP `Input.*` 过验证 | 可能无效（`isTrusted` 为真但 token 仍为 0） |
+| 1 | 用 CDP `Input.*` 过验证 | 可能无效（`isTrusted` 为真但 token 仍为 0）；诊断脚本 `optional-cdp-fulltext/noinput_click_fallback.py` 不属主链路，主链路不调用，其点击结果不计入通过率 |
 | 2 | 合成滑块 / 拼图 / 按住手势 | 属绕过安全机制，最易升级封禁 |
 | 3 | 对同一验证页循环 / 退避式试探（>2 次点击） | 单次挑战会升级为站点级封禁 |
 | 4 | 页内 JS 伪造 `isTrusted` / 劫持回调 | 既无效又违规 |

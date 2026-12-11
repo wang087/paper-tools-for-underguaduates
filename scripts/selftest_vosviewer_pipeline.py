@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 import contextlib
+import csv
 import importlib
 import io
 import json
@@ -80,6 +81,37 @@ class ExportPipelineTests(unittest.TestCase):
             packet['title']='An unrelated topic';tp.write_text(json.dumps(packet),encoding='utf-8')
             docs,notes=load_documents(root)
             self.assertEqual(next(d for d in docs if d['id']=='10.5555/test.1')['keywords'],[])
+
+    def test_map_file_has_xy_columns_for_vosviewer_import(self):
+        """VOSviewer 的 map 文件缺 x/y 列会在导入时报错，这里锁死格式。"""
+        import csv
+        with tempfile.TemporaryDirectory() as root:
+            self.make_stage(root)
+            meta=export_stage(root,'H')
+            folder=Path(root)/'.work_cdp/interpret/vosviewer'
+            rows=list(csv.reader((folder/'vosviewer_map.txt').read_text(encoding='utf-8').splitlines(),
+                                 delimiter='\t'))
+            self.assertEqual(rows[0][:4],['id','label','x','y'])
+            self.assertEqual(meta['terms'],len(rows)-1)
+            for r in rows[1:]:
+                self.assertEqual(len(r),len(rows[0]))
+                float(r[2]);float(r[3])
+                int(r[0]);int(r[4])
+
+    def test_map_label_quoting_and_whitespace(self):
+        from keyword_terms import export_vosviewer
+        result={'terms':[{'term':'alpha, beta','document_frequency':1},
+                         {'term':'gamma; delta','document_frequency':1},
+                         {'term':'plain term','document_frequency':1}],
+                'documents':[{'id':'p1','terms':['alpha, beta','gamma; delta','plain term'],'evidence':[]}]}
+        with tempfile.TemporaryDirectory() as folder:
+            export_vosviewer(result,folder,min_occurrences=1)
+            rows=list(csv.reader((Path(folder)/'vosviewer_map.txt').read_text(encoding='utf-8').splitlines(),
+                                 delimiter='\t'))
+            labels={r[1] for r in rows[1:]}
+            self.assertIn('"alpha, beta"',labels)
+            self.assertIn('"gamma; delta"',labels)
+            self.assertIn('plain term',labels)
 
 
 if __name__=='__main__':
